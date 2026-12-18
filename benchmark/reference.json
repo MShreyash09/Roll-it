@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-18T06:39:11.611Z",
+  "seed": "public-v1",
+  "node": "v22.17.0",
+  "candidate": "6b21b7f11abf5818ff5403a07a0cef32f41f61353e027c38a561307190dd88f9",
+  "runner": "a49c395c0d91e063a39907c3276b83d55d373b5b37d89a2db0bca7d78fc9c3cc",
+  "fixtures": "3ecfc6103b5e8fa12aa7e4de1f6c03d4b34417aef9412ea4033ed901d84c3092",
+  "sonar": "unmeasured",
+  "omega": "unmeasured",
+  "tirion": "unmeasured",
+  "checks": 100,
+  "legacyFailures": 0,
+  "unsafe": 0,
+  "failedCases": [],
+  "failures": []
+}
