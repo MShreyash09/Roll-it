@@ -1,0 +1,5 @@
+.nightwatch/
+.omega/
+.env
+.env.*
+node_modules/
