@@ -1,0 +1,11 @@
+{
+  "name":"night-watch",
+  "version":"0.1.0",
+  "private":true,
+  "type":"module",
+  "scripts":{
+    "test":"node --test benchmark/verify.test.mjs replay/run.test.mjs tests/*.test.mjs",
+    "impact":"node src/impact.mjs"
+  },
+  "dependencies":{"@babel/parser":"7.29.7","@babel/traverse":"7.29.7"}
+}
