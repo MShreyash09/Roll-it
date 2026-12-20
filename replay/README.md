@@ -1,4 +1,4 @@
-# Nightwatch local replay
+# Roll it local replay
 Run from the repository root with Node 26.15.1. No credentials required.
 
     node replay/run.mjs

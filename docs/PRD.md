@@ -1,5 +1,5 @@
-# Nightwatch | Product requirements
-RollbackProof is the proposed migration verifier inside Nightwatch. Status on 18 December 2026: evaluation prototype. The primary user is a maintainer deciding whether an adapter can survive a mixed-version release.
+# Roll it | Product requirements
+Roll it verifies consumer adapters during API migrations. Status on 18 December 2026: evaluation prototype. The primary user is a maintainer deciding whether an adapter can survive a mixed-version release.
 
 ## Decision and scope
 An unchanged numeric field can mean either INR 1,500 or 1,500 paise. Approve conversion only when a trusted version and mapping establish the unit. An unknown version must return review even when the amount is zero. Preserve both versions throughout rollback. The pilot covers synthetic HTTP responses, TypeScript adapters and three consumers (invoice, checkout and notifications). No production traffic, automatic merge, deployment or permission changes.

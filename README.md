@@ -1,6 +1,15 @@
-# Nightwatch
+# Roll it
 
-Inspect changes in an Express provider against the consumers of the baseline commit. The first release checks top-level JSON field removals. No application code runs during source discovery.
+Roll it checks whether a checkout adapter preserves customer IDs and billing
+cities through an API upgrade and rollback. Static discovery finds possible
+breaks in Express and fetch code without executing it. The isolated verifier
+compares committed adapters against trusted synthetic orders.
+
+New reports go under .roll-it/. Existing .nightwatch/ data stays in place.
+An existing Linux runtime there still works. The GitHub repository is
+[Roll-it](https://github.com/MShreyash09/Roll-it). The Sonar project key
+is configured independently in src/sonar.mjs.
+See the [sponsor setup guide](docs/integration.md) for account steps and quality gate verification.
 
 ## Run from the repository root
 
@@ -10,6 +19,31 @@ Inspect changes in an Express provider against the consumers of the baseline com
     node replay/run.mjs
 
 The first demo compares source fixtures. The invoice reads price, which disappears in the new provider. The title reads name, which remains. The second demo illustrates a change from rupees to paise that a field comparison cannot see.
+
+## How to interpret a passing run
+
+The default test command skips opt-in system tests. See the Omega section
+for the two PowerShell flags that enable real Omega and Bubblewrap runs.
+The suite includes input validation, deliberately broken adapters, synthetic
+Git repositories, local HTTP and SQLite recovery. Sonar responses are
+mocked and no live Tirion request is made.
+
+Run the public example separately with:
+
+    node benchmark/run.mjs benchmark/example.mjs public-v1
+
+Its 100 comparisons cover 12 known scenario families and share a hand-written
+reference adapter. They do not measure success on unseen migrations. The
+archived benchmark/reference.json records an earlier adapter revision.
+
+### Historical migration benchmark
+
+The [18-case evaluation](benchmark/migrations/README.md) uses documented
+provider changes and reconstructed payloads. Roll it paired replay got
+15/18 triage decisions right, including one missed risk and two false
+alarms across the run. Exact-path comparison scored 17/18. No live repair
+success rate is claimed. Run the locked evaluation through Omega with
+`node benchmark/migrations/run.mjs --omega`.
 
 ## Compare commits in a checkout
 
@@ -66,10 +100,10 @@ Use PowerShell from the repository root with Tirion on Windows and Ubuntu x64
 in WSL with Bubblewrap, prlimit, timeout and unprivileged user namespaces.
 Prepare the dedicated Linux runtime once. The archive and reports stay ignored.
 
-    New-Item -ItemType Directory -Force .nightwatch/runtime
-    npm.cmd pack node-linux-x64@22.24.0 --pack-destination .nightwatch/runtime --ignore-scripts
-    tar -xf .nightwatch/runtime/node-linux-x64-22.24.0.tgz -C .nightwatch/runtime package/bin/node
-    $env:NIGHTWATCH_ISOLATION='1'
+    New-Item -ItemType Directory -Force .roll-it/runtime
+    npm.cmd pack node-linux-x64@22.24.0 --pack-destination .roll-it/runtime --ignore-scripts
+    tar -xf .roll-it/runtime/node-linux-x64-22.24.0.tgz -C .roll-it/runtime package/bin/node
+    $env:ROLL_IT_ISOLATION='1'
     node --test tests/repair.test.mjs
 
 The tests are offline. For a live run, configure a signed-in Tirion Build
@@ -91,7 +125,7 @@ to V1, plus unsupported versions and malformed inputs. Only the host has
 expected outputs. This is a local pilot for synthetic inputs. It does not
 apply a patch, run a candidate Sonar scan or authorize publication.
 
-Inspect .nightwatch/checkout-*/report.json and the associated local files.
+Inspect .roll-it/checkout-*/report.json and the associated local files.
 Exit 0 means the synthetic suite passed, 2 means blocked or rejected by the
 verifier, and 1 indicates a runtime or provider failure.
 
@@ -111,24 +145,24 @@ Both resumes should report complete, reused=true for all three jobs and
 created=false for the draft. Omit --interrupt for a normal uninterrupted run.
 A blocked verification exits 2. Runtime errors exit 1.
 
-Nightwatch schedules three sequential commands via Omega subagent run.
+Roll it schedules three sequential commands via Omega subagent run.
 Invoice and notification use trusted HTTP replay controls. Checkout runs a
 V2-only control followed by a compatible reference inside Bubblewrap.
 No Tirion calls, model credentials or GitHub writes are required. Publication
 stays disabled. The simulated draft tests local reconciliation only.
 
-The ignored .nightwatch/campaign-<id>/ directory holds Omega sessions.json
-and Nightwatch state.sqlite. The database stores generated fixtures,
+The ignored .roll-it/campaign-<id>/ directory holds Omega sessions.json
+and Roll it state.sqlite. The database stores generated fixtures,
 per-consumer reports, checkout source and attempts, session IDs, hashes,
 completion times, simulated drafts and receipts. A completed job is reused.
-A worker interrupted before its result commits may run again. Run one
+An unfinished checkout resumes from its saved stages. Run one
 coordinator per campaign. A different Git HEAD, tracked workflow input,
 Node or Omega version, or isolated runtime requires a fresh campaign ID.
 Closed or conflicting simulated drafts block recovery.
 
 ## Verify a committed checkout adapter
 
-From Nightwatch run `node replay/checkout-demo.mjs` with the isolated Linux
+From Roll it run `node replay/checkout-demo.mjs` with the isolated Linux
 runtime described above. The demo creates a temporary Git repository, reads
 the adapter blobs from three synthetic revisions and tests checkout across
 V1, V2 and rollback. It uses trusted recorded pairs and a separate ledger.
@@ -140,7 +174,7 @@ run the trusted CLI from the target repository root. Prepare trusted JSON
 using checkoutFixtures in replay/checkout-demo.mjs with the actual full
 baseline and provider commit IDs. Keep the ledger outside the candidate tree.
 
-    Get-Content -Raw fixtures.json | node C:/path/to/night-watch/src/check-checkout.mjs CANDIDATE_SHA
+    Get-Content -Raw fixtures.json | node C:/path/to/Roll-it/src/check-checkout.mjs CANDIDATE_SHA
 
 To read an existing SonarQube Cloud branch analysis, append the branch name
 and compute engine task ID and set SONAR_TOKEN on the trusted host. The
@@ -152,7 +186,7 @@ Omega recovery drill remains a separate control with a simulated draft.
 
 ## Check a candidate through Omega
 
-Run from the Nightwatch root with the same WSL runtime, Omega installation
+Run from the Roll it root with the same WSL runtime, Omega installation
 and trusted checkout fixtures described above. Use synthetic records. The
 target repo must contain the approved checkout sample client and a single
 adapter repair commit directly on the provider revision.
@@ -187,6 +221,41 @@ as private because they may contain synthetic ledger values.
 
 To test both the real Omega interruption and Bubblewrap locally in PowerShell:
 
-    $env:NIGHTWATCH_OMEGA_TEST='1'
-    $env:NIGHTWATCH_ISOLATION='1'
+    $env:ROLL_IT_OMEGA_TEST='1'
+    $env:ROLL_IT_ISOLATION='1'
     npm.cmd test
+
+## Resume inside an unfinished checkout job
+
+Run a fresh offline drill from the repository root. These commands use
+fixed reference adapters and never contact a model.
+
+    node src/omega.mjs stages-01 --interrupt-after source-1
+    node src/omega.mjs stages-01 --interrupt-after verify-1
+    node src/omega.mjs stages-01
+
+Each deliberate stop exits 73 after a new checkpoint commits. On the final
+run, inspect the checkout job's stages array. Baseline, source-1 and verify-1
+should show reused=true. Only source-2 and verify-2 should be new. Each
+stage retains its completion timestamp and digest. The job-level reused flag
+indicates a completed job was loaded in full. In that case the stages array
+describes the invocation that originally completed that job.
+
+| Mode | Available checkpoints in execution order |
+|---|---|
+| Offline | baseline, source-1, verify-1, source-2, verify-2 |
+| Committed candidate | scope, baseline, candidate |
+
+For candidate mode append --interrupt-after baseline to the candidate
+command, then repeat without that option. The worker reuses discovery,
+scope and original evaluation. The host always refreshes the quality
+decision. A missing scan still blocks review. Use --interrupt separately
+for the existing whole-job drill. A saved stage never triggers a second stop.
+
+Keep the private stages.sqlite file alongside state.sqlite under the same
+ignored campaign directory. Each stage commits independently and checks
+the pinned job inputs, order and previous result digest on reuse. A crash
+during an uncommitted stage can repeat that stage. Corrupted evidence
+blocks recovery. Use one coordinator at a time and a new ID after input
+changes. Invoice and notification remain single replay jobs. These drills
+do not establish exactly-once execution of an external model request.

@@ -61,7 +61,7 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
           if(saved.input!==input || digest(saved.output)!==saved.hash) throw Error('Invalid saved verification')
           return {...saved,reused:true}
         }
-        const {session,result}=dispatch(task)
+        const {session,result}=dispatch(task,input)
         if(!session || result.consumer!==consumer) throw Error('Mismatched Omega result')
         const output=JSON.stringify(result)
         const hash=digest(output),completed=new Date().toISOString()
@@ -71,7 +71,7 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
       const {output,...summary}=job
       const result=JSON.parse(output)
       if(consumer==='checkout') checkout=result.report
-      jobs.push({...summary,status:result.status,attempts:result.report?.attempts})
+      jobs.push({...summary,status:result.status,attempts:result.report?.attempts,stages:result.stages})
     }
     const report={pin,jobs,publish:false,mode,status:'blocked'}
     if(mode==='candidate') return {...report,checkout}

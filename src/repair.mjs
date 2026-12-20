@@ -29,20 +29,20 @@ function failures(rows,output){
   return [...new Set(rows.filter((r,i)=>!isDeepStrictEqual(output[i],r.expected)).map(r=>r.phase))]
 }
 
-export function repair({run=isolated,request=generate,single=false,save,rows=checkoutCases()}){
+export function repair({run=isolated,request=generate,single=false,save,rows=checkoutCases(),stage=(name,compute)=>compute()}){
   const inputs=rows.map(r=>r.input)
   const report={consumer:'checkout',publish:false,checks:rows.length,attempts:[],
     inputDigest:digest(JSON.stringify(rows)),status:'blocked'}
   save('cases.json',JSON.stringify(rows))
   save('original.mjs',original)
-  const before=failures(rows,run(original,inputs))
+  const before=failures(rows,stage('baseline',()=>run(original,inputs)))
   report.baselineFailures=before
   if(before.includes('baseline') || before.includes('rollback') || !before.includes('upgrade')) return report
   let source=original,feedback=before
   for(let n=1;n<=(single?1:2);n++){
-    source=request(source,feedback)
+    source=stage('source-'+n,()=>request(source,feedback,n))
     save('attempt-'+n+'.mjs',source)
-    const output=run(source,inputs)
+    const output=stage('verify-'+n,()=>run(source,inputs))
     feedback=failures(rows,output)
     const attempt={number:n,sha256:digest(source),outputDigest:digest(JSON.stringify(output)),failed:feedback}
     save('attempt-'+n+'.json',JSON.stringify(attempt))
@@ -53,8 +53,8 @@ export function repair({run=isolated,request=generate,single=false,save,rows=che
 }
 
 if(process.argv[1]===import.meta.filename){
-  mkdirSync('.nightwatch',{recursive:true})
-  const dir=mkdtempSync('.nightwatch/checkout-')
+  mkdirSync('.roll-it',{recursive:true})
+  const dir=mkdtempSync('.roll-it/checkout-')
   const save=(name,data)=>writeFileSync(join(dir,name),data,{flag:'wx',mode:0o600})
   console.log('Local evidence',dir)
   const runtime=runtimeDigest()

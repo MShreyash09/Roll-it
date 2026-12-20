@@ -1,9 +1,14 @@
 const text=value=>typeof value==='string' && value.length>0 && value.trim()===value
 const blocked=reason=>({status:'blocked',reason,publish:false})
 
+function candidateBranch(name){
+  if(!text(name)||/\s/.test(name))return false
+  const lower=name.toLowerCase()
+  return lower!=='main'&&lower!=='origin/main'&&!lower.startsWith('refs/')
+}
 function scanScope(scan){
   const {scope,branch,pullRequest,targetBranch}=scan
-  if(scope==='branch' && text(branch) && !/^(main$|origin\/main$|refs\/)|\s/i.test(branch) && pullRequest===undefined)
+  if(scope==='branch' && candidateBranch(branch) && pullRequest===undefined)
     return {scope,branch}
   if(scope==='pullRequest' && text(pullRequest) && /^[1-9]\d*$/.test(pullRequest) && text(targetBranch))
     return {scope,pullRequest,targetBranch}

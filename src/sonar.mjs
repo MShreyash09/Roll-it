@@ -15,14 +15,7 @@ function reader(token,request){
   }
 }
 
-export async function scan(token, revision, request = fetch) {
-  const get=reader(token,request)
-  async function latest() {
-    const data = await get('project_analyses/search',{project,ps:1})
-    return data.analyses?.[0]
-  }
-  const analysis = await latest()
-  if (!analysis?.key) throw Error('No main analysis available')
+async function openIssues(get){
   const issues = []
   for (let page=1; ;page++) {
     const data = await get('issues/search',{componentKeys:project,resolved:false,p:page,ps:100})
@@ -31,19 +24,34 @@ export async function scan(token, revision, request = fetch) {
         data.paging.pageIndex!==page) throw Error('Invalid issue page')
     for (const item of data.issues) {
       if (!item.key || !item.rule || item.project!==project) throw Error('Unexpected issue')
-      const {key,rule,severity,component,line,message}=item
-      issues.push({key,rule,severity,component,line,message})
+      const {key,rule,type,severity,component,line,message,impacts}=item
+      issues.push({key,rule,type,severity,component,line,message,impacts})
     }
     if (issues.length===total) break
     if (!data.issues.length || issues.length>total || page>=100) throw Error('Incomplete issue list')
   }
   if (new Set(issues.map(i=>i.key)).size!==issues.length) throw Error('Duplicate issue')
+  return issues
+}
+
+export async function scan(token, revision, request = fetch) {
+  const get=reader(token,request)
+  async function latest() {
+    const data = await get('project_analyses/search',{project,ps:1})
+    return data.analyses?.[0]
+  }
+  const analysis = await latest()
+  if (!analysis?.key) throw Error('No main analysis available')
+  const issues=await openIssues(get)
   const gate = await get('qualitygates/project_status',{analysisId:analysis.key})
   if ((await latest())?.key!==analysis.key) throw Error('Analysis changed during collection')
   const status=gate.projectStatus?.status??'UNKNOWN'
+  const failedConditions=(gate.projectStatus?.conditions??[])
+    .filter(condition=>condition.status==='ERROR')
+    .map(({metricKey,actualValue,errorThreshold})=>({metricKey,actualValue,errorThreshold}))
   const sameRevision=Boolean(revision && analysis.revision===revision)
   return {project,analysisId:analysis.key,revision:analysis.revision??null,date:analysis.date,
-    sameRevision,status,issues,check:sameRevision && status==='OK'?'passed':'blocked'}
+    sameRevision,status,failedConditions,issues,check:sameRevision && status==='OK'?'passed':'blocked'}
 }
 
 // Read an existing analysis only. No submission, source upload or main fallback.

@@ -6,6 +6,8 @@ node --test benchmark/verify.test.mjs
 node benchmark/run.mjs benchmark/example.mjs public-v1
 ~~~
 
+The CLI only accepts the bundled benchmark/example.mjs reference. Run generated repairs through the isolated checkout verifier.
+
 The first command checks the harness, six deliberately wrong transformations and local restart. The second exercises the public reference over 100 comparisons across five variants of 12 families. They are correlated examples, not 100 independent migrations. Change the seed for different identifiers. It does not hide the known business rules.
 
 | Case | Test | Expected evidence |

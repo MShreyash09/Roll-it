@@ -1,12 +1,121 @@
-# Nightwatch integration checkpoint
+# Roll it sponsor setup
 
-From the root in the PowerShell window with SONAR_TOKEN, run:
+Use PowerShell 7 in the trusted Roll it repository root. Keep credentials out
+of chat, screenshots, source files, and the repository. Use a fresh terminal
+for each provider. Never give a candidate process a Sonar token.
 
-    node --test benchmark/verify.test.mjs replay/run.test.mjs tests/sonar.test.mjs
+## 1. SonarQube Cloud
+
+GitHub already checks main. Keep the existing [Roll it project](https://sonarcloud.io/dashboard?id=MShreyash09_night-watch&branch=main)
+and key `MShreyash09_night-watch`. The GitHub rename does not require a
+second import. The hosted check works without a local token.
+
+1. Sign in with the GitHub account that can browse this private project.
+2. Open [new-code issues on main](https://sonarcloud.io/project/issues?id=MShreyash09_night-watch&branch=main&issueStatuses=OPEN,CONFIRMED&sinceLeakPeriod=true).
+   Check Security and Reliability. Inspect Open issues as well as Top issues.
+3. After the fixes are merged and pushed, open the new main commit on GitHub.
+   Wait for SonarCloud Code Analysis. Compare its SHA with the latest analysis.
+4. Verify Security **A**, Reliability **A** on new code and a **Passed** gate.
+   If it fails, capture the rule, file, line and data flow of each remaining
+   issue. Keep the quality profile, thresholds, tests and exclusions unchanged.
+
+### Optional private report
+
+Only the local reader needs a token. Follow [Sonar's token instructions](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens).
+Open your avatar, My account, Access Tokens, Personal Tokens. Generate a
+short-lived token called roll-it-local and copy it once. In a fresh PowerShell
+7 session paste it only at the masked prompt.
+
+~~~powershell
+try {
+    $env:SONAR_TOKEN = Read-Host 'Sonar token' -MaskInput
     node src/check.mjs
+} finally {
+    Remove-Item Env:SONAR_TOKEN -ErrorAction SilentlyContinue
+}
+~~~
 
-The second command reads the latest main analysis, current open findings and its quality gate. It writes a private JSON snapshot under .nightwatch. The issues API reflects current state. It is not historical issue evidence. Never commit these reports. No Sonar settings or source files are modified.
+Revoke the token when done. The command reads the latest main analysis and
+current open issues, runs local replay and writes a private
+`.roll-it/report-*.json`. It cannot start a scan. The issue table includes
+all open issues. Use the web filter for the new-code subset. Share only
+the needed rule IDs, file paths and lines. Keep raw descriptions private.
 
-A nonzero exit is expected for missing credentials, HTTP errors, a dirty tree, a different revision, incomplete gate or rejected replay. A green main scan cannot certify a branch. Untracked package-lock.json also marks a tree dirty. Inspect it before deciding whether it belongs in Git. Do not weaken the gate. No automatic publication is implemented.
+A dirty tree, mismatched commit, missing credentials, failed or incomplete
+gate, or rejected replay causes a nonzero exit. A main report cannot certify
+a candidate. The separate Omega `--sonar BRANCH TASK_ID` path reads an
+existing non-main analysis and requires the right plan and permissions.
 
-Codex contributed this reader and mock tests. The replay uses reference adapters. Next run Tirion on the checkout adapter with no Sonar credential in its environment. Keep the private report outside the worker checkout. Do not pass raw issue descriptions as instructions. Record the first generated diff, verify it independently, and run Omega recovery separately.
+## 2. Future AGI Omega
+
+The command workers run locally. They require no model login. See the
+[Omega project](https://github.com/future-agi/omega) and the
+[Windows runtime instructions](../README.md#isolated-checkout-repair-pilot).
+On a new machine, install Omega 1.5.0 globally with
+`npm.cmd install --global @future-agi/omega@1.5.0` at the default npm prefix.
+Skip installation when the version below already works.
+
+~~~powershell
+omega.cmd --version
+$id = 'demo-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+node src/omega.mjs $id --interrupt-after source-1
+$LASTEXITCODE
+node src/omega.mjs $id
+~~~
+
+Expect exit 73 on the deliberate stop. Resume with the same ID, working
+files, runtime and commit. The checkout stages baseline and source-1
+should show `reused: true`. Look in `.roll-it/campaign-<id>/` for the
+session store and SQLite checkpoints. This uses offline controls. Model
+credentials are optional for other Omega tasks. For those, run
+`omega.cmd setup`, choose a provider, then check `omega.cmd auth status`
+and `omega.cmd doctor`. A detected environment key alone does not prove a
+model request works.
+
+## 3. Tirion when you choose to enable it
+
+Leave this section for later while Tirion is offline. A provider check or
+generation may use quota, send data externally or incur charges.
+
+1. Run `tirion auth login --setup` in a fresh terminal. Choose a working
+   [provider](https://www.tirioncode.com/docs/providers/). ChatGPT sign-in
+   uses an eligible plan. Gemini API needs its own key and quota. A local
+   Ollama service needs a compatible model already installed and running.
+2. Follow the browser sign-in or enter credentials in Tirion's own prompt.
+   In Tirion, open `/config provider-profiles`. Select the connected profile
+   and a supported model for Build. Replace the expired Claude selection.
+   The Roll it launcher forwards saved profile and model selections, but
+   omits raw provider key environment variables. Use a saved credential.
+3. Run `tirion auth status`. If needed set `TIRION_BUILD_PROVIDER_PROFILE`
+   and `TIRION_BUILD_BASE_MODEL` to the exact profile and model IDs for this
+   terminal. Never put a key in either setting.
+4. When ready for one model request, run `node src/repair.mjs --single`.
+   The [headless run](https://www.tirioncode.com/docs/automation/) sends a
+   synthetic checkout adapter and failure categories. The host verifies
+   upgrade and rollback in isolation. Review `.roll-it/checkout-*/report.json`
+   and the saved candidate. A normal run without `--single` allows one
+   retry that may send the first candidate back. This pilot is separate
+   from Omega's offline checkout job.
+
+## 4. Evidence for judging
+
+Review the [rules and FAQ](https://www.wemakedevs.org/hackathons/nightshift)
+and [sponsor resources](https://www.wemakedevs.org/hackathons/nightshift/resources).
+Tirion must be the main development tool. Disclose Codex work in the README
+and clarify eligibility with organizers given the existing development
+history. Keep genuine task records and diffs. One pilot cannot establish
+primary use.
+
+Before submission, review repository history for secrets and private data
+before making it public. Keep a passing main gate, visible fixes, and a
+timestamped log of at least six consecutive unattended hours of real Omega
+work under `runs/`. Record a separate mid-task stop and restart in the
+demo (up to three minutes). Submit the repository, Sonar project, video
+and feedback form. Keep raw local reports and credentials private.
+
+## Nonstandard installations
+
+The host resolves tools from known installation directories. For custom
+locations, set `ROLL_IT_GIT_BIN`, `ROLL_IT_WSL_BIN` or `ROLL_IT_TIRION_BIN`
+to an absolute trusted executable path. On Unix, `ROLL_IT_OMEGA_BIN` can
+override Omega. Windows uses the default global npm launcher for Omega.

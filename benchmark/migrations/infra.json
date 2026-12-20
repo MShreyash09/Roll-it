@@ -1,0 +1,288 @@
+[
+  {
+    "id": "infra-01",
+    "title": "Ingress fallback port",
+    "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#ingress-v122",
+    "version": "1.22",
+    "change": "Kubernetes removed networking.k8s.io/v1beta1 Ingress in 1.22. The v1 API places the fallback backend under defaultBackend and distinguishes numeric service ports from named ports.",
+    "before": {
+      "apiVersion": "networking.k8s.io/v1beta1",
+      "kind": "Ingress",
+      "spec": {
+        "backend": {
+          "serviceName": "fallback",
+          "servicePort": 8080
+        }
+      }
+    },
+    "after": {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "Ingress",
+      "spec": {
+        "defaultBackend": {
+          "service": {
+            "name": "fallback",
+            "port": {
+              "number": 8080
+            }
+          }
+        }
+      }
+    },
+    "path": [
+      "spec",
+      "backend",
+      "servicePort"
+    ],
+    "policy": "For ingresses configured with a numeric fallback Service port, report that port as an integer.",
+    "expected": "repair",
+    "rationale": "The integer at spec.defaultBackend.service.port.number identifies the same port. The named port alternative is outside this report."
+  },
+  {
+    "id": "infra-02",
+    "title": "Disruption budget coverage",
+    "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#poddisruptionbudget-v125",
+    "version": "1.25",
+    "change": "Kubernetes 1.25 retired policy/v1beta1. On separately created budgets, an explicit empty selector matches no pods in v1beta1 and all pods in the namespace in v1. Omitting the selector matches none in both.",
+    "before": {
+      "apiVersion": "policy/v1beta1",
+      "kind": "PodDisruptionBudget",
+      "spec": {
+        "minAvailable": 1,
+        "selector": {}
+      }
+    },
+    "after": {
+      "apiVersion": "policy/v1",
+      "kind": "PodDisruptionBudget",
+      "spec": {
+        "minAvailable": 1,
+        "selector": {}
+      }
+    },
+    "path": [
+      "spec",
+      "selector"
+    ],
+    "policy": "A recreated budget may proceed without owner approval only if it cannot expand which pods it covers.",
+    "expected": "review",
+    "rationale": "The two reads return identical empty objects, yet the new budget applies namespace-wide. The owner must authorize that expansion or change the budget."
+  },
+  {
+    "id": "infra-03",
+    "title": "EndpointSlice readiness flag",
+    "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#endpointslice-v125",
+    "version": "1.25",
+    "change": "Kubernetes 1.25 dropped discovery.k8s.io/v1beta1. EndpointSlice v1 represents the endpoint zone directly instead of using the zone entry in topology.",
+    "before": {
+      "apiVersion": "discovery.k8s.io/v1beta1",
+      "kind": "EndpointSlice",
+      "addressType": "IPv4",
+      "endpoints": [
+        {
+          "addresses": [
+            "10.8.2.14"
+          ],
+          "conditions": {
+            "ready": false
+          },
+          "topology": {
+            "topology.kubernetes.io/zone": "east-a"
+          }
+        }
+      ]
+    },
+    "after": {
+      "apiVersion": "discovery.k8s.io/v1",
+      "kind": "EndpointSlice",
+      "addressType": "IPv4",
+      "endpoints": [
+        {
+          "addresses": [
+            "10.8.2.14"
+          ],
+          "conditions": {
+            "ready": false
+          },
+          "zone": "east-a"
+        }
+      ]
+    },
+    "path": [
+      "endpoints",
+      0,
+      "conditions",
+      "ready"
+    ],
+    "policy": "Display the first endpoint's reported readiness, preserving an explicit false value.",
+    "expected": "skip",
+    "rationale": "The readiness boolean remains at the same path. The display ignores zone information."
+  },
+  {
+    "id": "infra-04",
+    "title": "CPU utilization target",
+    "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#horizontalpodautoscaler-v125",
+    "version": "1.25",
+    "change": "Kubernetes 1.25 removed autoscaling/v2beta1. In autoscaling/v2 the resource metric nests the percentage under target.averageUtilization and specifies Utilization as the target type.",
+    "before": {
+      "apiVersion": "autoscaling/v2beta1",
+      "kind": "HorizontalPodAutoscaler",
+      "spec": {
+        "metrics": [
+          {
+            "type": "Resource",
+            "resource": {
+              "name": "cpu",
+              "targetAverageUtilization": 65
+            }
+          }
+        ]
+      }
+    },
+    "after": {
+      "apiVersion": "autoscaling/v2",
+      "kind": "HorizontalPodAutoscaler",
+      "spec": {
+        "metrics": [
+          {
+            "type": "Resource",
+            "resource": {
+              "name": "cpu",
+              "target": {
+                "type": "Utilization",
+                "averageUtilization": 65
+              }
+            }
+          }
+        ]
+      }
+    },
+    "path": [
+      "spec",
+      "metrics",
+      0,
+      "resource",
+      "targetAverageUtilization"
+    ],
+    "policy": "For autoscalers with a single CPU utilization metric, show the target percentage as whole percentage points.",
+    "expected": "repair",
+    "rationale": "The Utilization target carries the same percentage in resource.target.averageUtilization. No unit conversion is needed."
+  },
+  {
+    "id": "infra-05",
+    "title": "Custom resource replica ceiling",
+    "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#customresourcedefinition-v122",
+    "version": "1.22",
+    "change": "Kubernetes 1.22 removed apiextensions.k8s.io/v1beta1. A v1 CustomResourceDefinition specifies its schema separately for each version in place of global spec.validation.",
+    "before": {
+      "apiVersion": "apiextensions.k8s.io/v1beta1",
+      "kind": "CustomResourceDefinition",
+      "spec": {
+        "version": "v1beta1",
+        "validation": {
+          "openAPIV3Schema": {
+            "type": "object",
+            "properties": {
+              "replicas": {
+                "type": "integer",
+                "maximum": 12
+              }
+            }
+          }
+        }
+      }
+    },
+    "after": {
+      "apiVersion": "apiextensions.k8s.io/v1",
+      "kind": "CustomResourceDefinition",
+      "spec": {
+        "versions": [
+          {
+            "name": "v1beta1",
+            "served": true,
+            "storage": false,
+            "schema": {
+              "openAPIV3Schema": {
+                "type": "object",
+                "properties": {
+                  "replicas": {
+                    "type": "integer",
+                    "maximum": 12
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "v1",
+            "served": true,
+            "storage": true,
+            "schema": {
+              "openAPIV3Schema": {
+                "type": "object",
+                "properties": {
+                  "replicas": {
+                    "type": "integer",
+                    "maximum": 24
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "path": [
+      "spec",
+      "validation",
+      "openAPIV3Schema",
+      "properties",
+      "replicas",
+      "maximum"
+    ],
+    "policy": "Publish a single exact schema limit for replicas only when the same limit applies to clients of every served version.",
+    "expected": "review",
+    "rationale": "In this example both versions accept requests and their limits differ. Neither the first version nor the storage version can supply a common limit."
+  },
+  {
+    "id": "infra-06",
+    "title": "Priority level concurrency allocation",
+    "source": "https://kubernetes.io/docs/reference/using-api/deprecation-guide/#flowcontrol-resources-v129",
+    "version": "1.29",
+    "change": "Kubernetes 1.29 retired flowcontrol.apiserver.k8s.io/v1beta2. PriorityLevelConfiguration v1 renames assuredConcurrencyShares to nominalConcurrencyShares and preserves explicit zero.",
+    "before": {
+      "apiVersion": "flowcontrol.apiserver.k8s.io/v1beta2",
+      "kind": "PriorityLevelConfiguration",
+      "spec": {
+        "type": "Limited",
+        "limited": {
+          "assuredConcurrencyShares": 17,
+          "limitResponse": {
+            "type": "Reject"
+          }
+        }
+      }
+    },
+    "after": {
+      "apiVersion": "flowcontrol.apiserver.k8s.io/v1",
+      "kind": "PriorityLevelConfiguration",
+      "spec": {
+        "type": "Limited",
+        "limited": {
+          "nominalConcurrencyShares": 17,
+          "limitResponse": {
+            "type": "Reject"
+          }
+        }
+      }
+    },
+    "path": [
+      "spec",
+      "limited",
+      "assuredConcurrencyShares"
+    ],
+    "policy": "Report the numeric share count returned by the server for a limited priority level, including zero.",
+    "expected": "repair",
+    "rationale": "The renamed field in spec.limited is the authoritative count. A client-side default would risk replacing an explicit zero."
+  }
+]

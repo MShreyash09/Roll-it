@@ -1,0 +1,255 @@
+{
+  "manifest": "ed6201c5f0f75d6eda66aa2d0b79916aaddf68eb31a6d2169173b917ccc95c19",
+  "started": "2026-12-20T18:51:53.185Z",
+  "ended": "2026-12-20T18:51:54.155Z",
+  "node": "v26.15.1",
+  "omega": "1.5.0",
+  "session": "subagent_3072bf1d-20da-48b9-b984-3ff4d239edce",
+  "sonar": "unmeasured",
+  "tirion": "offline",
+  "predictions": "64e9cf7f53ac9694a55c738dcf36d55f4b37052d07817be590e581a87fda791c",
+  "total": 18,
+  "errors": 0,
+  "metrics": {
+    "presence": {
+      "hit": 11,
+      "miss": 3,
+      "falseAlarm": 0,
+      "correctSkip": 4,
+      "abstain": 0,
+      "correct": 15
+    },
+    "shape": {
+      "hit": 11,
+      "miss": 3,
+      "falseAlarm": 4,
+      "correctSkip": 0,
+      "abstain": 0,
+      "correct": 11
+    },
+    "exact": {
+      "hit": 13,
+      "miss": 1,
+      "falseAlarm": 0,
+      "correctSkip": 4,
+      "abstain": 0,
+      "correct": 17
+    },
+    "static": {
+      "hit": 6,
+      "miss": 8,
+      "falseAlarm": 0,
+      "correctSkip": 4,
+      "abstain": 0,
+      "correct": 10
+    },
+    "replay": {
+      "hit": 13,
+      "miss": 1,
+      "falseAlarm": 2,
+      "correctSkip": 2,
+      "abstain": 0,
+      "correct": 15
+    }
+  },
+  "results": [
+    {
+      "id": "stripe-03",
+      "expected": "skip",
+      "presence": "clear",
+      "shape": "flag",
+      "exact": "clear",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "platform-03",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "stripe-04",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "affected",
+      "static": "flag",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "stripe-01",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "affected",
+      "static": "flag",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "infra-04",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "platform-01",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "affected",
+      "static": "flag",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "infra-03",
+      "expected": "skip",
+      "presence": "clear",
+      "shape": "flag",
+      "exact": "clear",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "stripe-05",
+      "expected": "review",
+      "presence": "clear",
+      "shape": "clear",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "infra-05",
+      "expected": "review",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "platform-02",
+      "expected": "review",
+      "presence": "clear",
+      "shape": "clear",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "platform-06",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "affected",
+      "static": "flag",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "infra-02",
+      "expected": "review",
+      "presence": "clear",
+      "shape": "clear",
+      "exact": "clear",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "observed reads preserved",
+      "replay": "clear"
+    },
+    {
+      "id": "stripe-06",
+      "expected": "skip",
+      "presence": "clear",
+      "shape": "flag",
+      "exact": "clear",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "observed reads preserved",
+      "replay": "clear"
+    },
+    {
+      "id": "platform-05",
+      "expected": "skip",
+      "presence": "clear",
+      "shape": "flag",
+      "exact": "clear",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "observed reads preserved",
+      "replay": "clear"
+    },
+    {
+      "id": "stripe-02",
+      "expected": "review",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "affected",
+      "static": "flag",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "infra-06",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "platform-04",
+      "expected": "review",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "affected",
+      "static": "flag",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    },
+    {
+      "id": "infra-01",
+      "expected": "repair",
+      "presence": "flag",
+      "shape": "flag",
+      "exact": "flag",
+      "staticStatus": "no detected removal",
+      "static": "clear",
+      "replayStatus": "difference reproduced",
+      "replay": "flag"
+    }
+  ]
+}

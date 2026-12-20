@@ -15,7 +15,7 @@ const analysis={...identity,analysisId:'analysis-1',scope:'branch',branch:'fix',
   analyzedAt:'2026-12-20T00:00:00Z',analysisStatus:'SUCCESS',included:true,gate:'OK'}
 
 function setup(t,change={}){
-  const dir=mkdtempSync(join(tmpdir(),'nw-candidate-'))
+  const dir=mkdtempSync(join(tmpdir(),'roll-it-candidate-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const path=join(dir,'state.sqlite')
   const calls=[]

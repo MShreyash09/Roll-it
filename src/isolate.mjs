@@ -1,15 +1,18 @@
+import {tool} from './tools.mjs'
 import {resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 
 const hostRoot=resolve(import.meta.dirname,'..')
-const runtime='.nightwatch/runtime/package/bin/node'
+const preferred='.roll-it/runtime/package/bin/node'
+// Keep previously installed WSL runtimes usable after the rename.
+const runtime=existsSync(resolve(hostRoot,preferred))?preferred:'.nightwatch/runtime/package/bin/node'
 export const runtimeDigest=()=>createHash('sha256').update(readFileSync(resolve(hostRoot,runtime))).digest('hex')
 
 // Only source and public input values cross the boundary. No oracle or repository mount.
 const worker=[
-  "import {readFileSync} from 'node:fs'",
+  "import {existsSync,readFileSync} from 'node:fs'",
   "const {source,inputs}=JSON.parse(readFileSync(0,'utf8'))",
   "const {adapt}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))",
   "console.log(JSON.stringify(inputs.map(x=>adapt(x))))"
@@ -23,7 +26,7 @@ export function isolated(source,inputs){
     '--ro-bind','/usr/lib64','/usr/lib64','--symlink','usr/lib','/lib',
     '--symlink','usr/lib64','/lib64','--ro-bind',runtime,'/node','--dev','/dev',
     '--remount-ro','/','/node','--permission','--max-old-space-size=64','--input-type=module','-e',worker]
-  if(process.platform==='win32') cmd.unshift('wsl.exe','--exec')
+  if(process.platform==='win32') cmd.unshift(tool('wsl'),'--exec')
   const result=spawnSync(cmd[0],cmd.slice(1),{cwd:hostRoot,input:JSON.stringify({source,inputs}),
     encoding:'utf8',timeout:15000,maxBuffer:1024*1024,windowsHide:true})
   if(result.error || result.status!==0){

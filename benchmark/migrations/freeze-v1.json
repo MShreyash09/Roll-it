@@ -1,0 +1,13 @@
+{
+  "benchmark/migrations/infra.json": "635914be4f304540507cc5eae263c374032edf7d2622bce803ec93d91633f851",
+  "benchmark/migrations/platform.json": "b5ab9d3a61e6d8943278ebb61b721589c11c13aacafccb779c35302a6cba9374",
+  "benchmark/migrations/stripe.json": "7dd6419c9ccebf08220b39e765926cc062db05d8e798b42fbd33779041bc196b",
+  "benchmark/migrations/protocol.md": "1c336cbf8e9667cf67a10b90fbbcea931b42232b9e877958594bf757fd7067dc",
+  "benchmark/migrations/predict.mjs": "cc4a6a627d9cd1569d051c63db55c5d3e91156f2b8386fa99eb1ffc1c1c43d11",
+  "benchmark/migrations/run.mjs": "cd9842987a41271b14e5c2e02889c4220fbe16dda7e34a93024b1c4ada80336f",
+  "src/discovery/discover.mjs": "00f8cc338c98878eb02daf5dd32d792fd7e0736525d1a4f5664d16306e751bf0",
+  "src/discovery/impact.mjs": "df796bcd7a22435a61f7e2f0ed10ed1bdbf203c4a888a011aaa8a2d5458d67f2",
+  "src/discovery/routeExtractor.mjs": "1b636626968fde9f4c872b7a6e7be182c814da88ba27db61117d0648d167df2d",
+  "src/reproduce.mjs": "fd21e2c65d30441641c819a58ba8ae0d79bd408ede42aa1d09998b7cfc5bc82b",
+  "package-lock.json": "4f11657e08c028a0ddd1a0f1d3b1f6a52dddd12e6d652dcc612da34de99c00eb"
+}

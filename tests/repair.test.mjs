@@ -25,7 +25,37 @@ test('enforces two attempts and stops at first passing result',()=>{
   }
 })
 
-const integration={skip:process.env.NIGHTWATCH_ISOLATION!=='1'}
+test('resumes after first verification without rerunning completed stages',()=>{
+  const saved=new Map()
+  const stage=(name,compute)=>{
+    if(!saved.has(name)) saved.set(name,compute())
+    return saved.get(name)
+  }
+  const first=repair({rows,save,stage,single:true,
+    request:(source,feedback,n)=>{
+      assert.equal(n,1)
+      return 'first'
+    },
+    run:source=>source==='first'?v2Only:initial})
+  assert.equal(first.status,'rejected')
+  assert.deepEqual([...saved.keys()],['baseline','source-1','verify-1'])
+  const resumed=repair({rows,save,stage,
+    request:(source,feedback,n)=>{
+      assert.equal(n,2)
+      assert.equal(source,'first')
+      assert.deepEqual(feedback,['baseline','rollback'])
+      return 'second'
+    },
+    run:source=>{
+      assert.equal(source,'second')
+      return valid
+    }})
+  assert.deepEqual([...saved.keys()],['baseline','source-1','verify-1','source-2','verify-2'])
+  assert.deepEqual(resumed.attempts[0],first.attempts[0])
+  assert.equal(resumed.status,'verified')
+})
+
+const integration={skip:(process.env.ROLL_IT_ISOLATION??process.env.NIGHTWATCH_ISOLATION)!=='1'}
 test('isolated rollback failure is recorded before retry',integration,()=>{
   const files=new Map()
   const fixed='export function adapt({v,body:b}){const id=v===1?b.customer_id:v===2?b.customer?.id:null;const city=v===1?b.billing_city:b.customer?.billing?.city;return typeof id==="string"&&typeof city==="string"?{decision:"accept",value:{id,city}}:{decision:"review"}}'

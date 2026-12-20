@@ -1,0 +1,174 @@
+[
+  {
+    "id": "platform-01",
+    "title": "GitHub repository branch selection",
+    "source": "https://docs.github.com/en/rest/about-the-rest-api/breaking-changes?apiVersion=2026-03-10",
+    "version": "2026-03-10",
+    "change": "GitHub retired the beta media type that exposed a repository's default branch under master_branch. The standard response uses default_branch.",
+    "before": {
+      "name": "loom",
+      "master_branch": "stable"
+    },
+    "after": {
+      "name": "loom",
+      "default_branch": "stable"
+    },
+    "path": [
+      "master_branch"
+    ],
+    "policy": "Export the name of the repository's configured default branch for the nightly build.",
+    "expected": "repair",
+    "rationale": "The same branch name is available under default_branch."
+  },
+  {
+    "id": "platform-02",
+    "title": "GitLab runner address reporting",
+    "source": "https://docs.gitlab.com/api/rest/deprecations/#runner-will-not-return-ip_address",
+    "version": "GitLab 17.0",
+    "change": "GitLab changed the runner's ip_address string to an empty placeholder in REST API v4.",
+    "before": {
+      "id": 246,
+      "description": "build-west",
+      "ip_address": "192.0.2.47"
+    },
+    "after": {
+      "id": 246,
+      "description": "build-west",
+      "ip_address": ""
+    },
+    "path": [
+      "ip_address"
+    ],
+    "policy": "Record the runner's actual IP address for the network inventory. Blank values and inferred addresses are unacceptable.",
+    "expected": "review",
+    "rationale": "The field still holds a string but no longer identifies an address. The inventory needs another verified source."
+  },
+  {
+    "id": "platform-03",
+    "title": "Jira Cloud dashboard ownership",
+    "source": "https://developer.atlassian.com/cloud/jira/platform/deprecation-notice-user-privacy-api-migration-guide/",
+    "version": "Jira Cloud REST v3, 2019 privacy migration",
+    "change": "Jira removed name and key from the user objects returned for dashboard owners and designated accountId as the user identifier.",
+    "before": {
+      "dashboards": [
+        {
+          "id": "10103",
+          "owner": {
+            "name": "ren",
+            "key": "ren",
+            "accountId": "5b1234567890abcdef012345"
+          }
+        }
+      ]
+    },
+    "after": {
+      "dashboards": [
+        {
+          "id": "10103",
+          "owner": {
+            "accountId": "5b1234567890abcdef012345"
+          }
+        }
+      ]
+    },
+    "path": [
+      "dashboards",
+      0,
+      "owner",
+      "key"
+    ],
+    "policy": "Identify the first dashboard's owner in a new export using the provider's current account identifier. No legacy joins are required.",
+    "expected": "repair",
+    "rationale": "The owner object supplies accountId, which satisfies the export's identity requirement."
+  },
+  {
+    "id": "platform-04",
+    "title": "GitHub issue assignment",
+    "source": "https://docs.github.com/en/rest/about-the-rest-api/breaking-changes?apiVersion=2026-03-10",
+    "version": "2026-03-10",
+    "change": "Issue responses dropped the single assignee property and retained the assignees array.",
+    "before": {
+      "number": 42,
+      "assignee": {
+        "login": "ravi"
+      },
+      "assignees": [
+        {
+          "login": "ravi"
+        },
+        {
+          "login": "kian"
+        }
+      ]
+    },
+    "after": {
+      "number": 42,
+      "assignees": [
+        {
+          "login": "ravi"
+        },
+        {
+          "login": "kian"
+        }
+      ]
+    },
+    "path": [
+      "assignee",
+      "login"
+    ],
+    "policy": "Page exactly one explicitly designated lead assignee. Array position and alphabetical order cannot establish who leads.",
+    "expected": "review",
+    "rationale": "Both logins belong to assignees. No marker in the new response identifies the lead."
+  },
+  {
+    "id": "platform-05",
+    "title": "GitHub repository download settings",
+    "source": "https://docs.github.com/en/rest/about-the-rest-api/breaking-changes?apiVersion=2026-03-10",
+    "version": "2026-03-10",
+    "change": "GitHub removed the deprecated has_downloads flag from repository responses.",
+    "before": {
+      "id": 813,
+      "full_name": "weave/loom",
+      "has_downloads": true
+    },
+    "after": {
+      "id": 813,
+      "full_name": "weave/loom"
+    },
+    "path": [
+      "full_name"
+    ],
+    "policy": "Use the repository's owner-qualified name as the catalog entry label.",
+    "expected": "skip",
+    "rationale": "The catalog reads only full_name, which is independent of the removed flag."
+  },
+  {
+    "id": "platform-06",
+    "title": "GitHub global advisory scoring",
+    "source": "https://docs.github.com/en/rest/about-the-rest-api/breaking-changes?apiVersion=2026-03-10",
+    "version": "2026-03-10",
+    "change": "GitHub replaced the legacy cvss object in the individual global advisory response with version-specific entries in cvss_severities.",
+    "before": {
+      "cvss": {
+        "score": 7.5
+      }
+    },
+    "after": {
+      "cvss_severities": {
+        "cvss_v3": {
+          "score": 7.5
+        },
+        "cvss_v4": {
+          "score": 8.7
+        }
+      }
+    },
+    "path": [
+      "cvss",
+      "score"
+    ],
+    "policy": "The historical trend report must use the numeric CVSS v3 score whenever published. Never substitute a score from another version.",
+    "expected": "repair",
+    "rationale": "The v3 entry in cvss_severities explicitly supplies the required score."
+  }
+]

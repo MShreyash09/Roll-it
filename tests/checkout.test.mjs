@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto'
 import {rmSync,writeFileSync} from 'node:fs'
 import {sampleRepository,compatible} from '../replay/checkout-sample.mjs'
 import {checkoutFixtures} from '../replay/checkout-demo.mjs'
-import {verifyCheckout} from '../src/checkout.mjs'
+import {verifyBehaviour,verifyCheckout} from '../src/checkout.mjs'
 import {branchEvidence,project} from '../src/sonar.mjs'
 import {candidateGate} from '../src/candidate-gate.mjs'
 
@@ -67,8 +67,39 @@ test('checkout only accepts a frozen client, ledger and trusted version',async t
   assert.match((await verifyCheckout({fixtures,candidate,run})).reason,/ledger/)
 })
 
+test('checkout resumes after a saved baseline without rerunning it',t=>{
+  const {fixtures,candidate}=setup(t)
+  const saved=new Map(),computed=[],runs=[]
+  const stage=(name,compute)=>{
+    if(!saved.has(name)){
+      computed.push(name)
+      saved.set(name,JSON.stringify(compute()))
+      if(name==='baseline')throw Error('interrupted after baseline')
+    }
+    return JSON.parse(saved.get(name))
+  }
+  const run=(source,inputs)=>{
+    const patched=source===compatible
+    runs.push(patched?'patched':'original')
+    return inputs.map(({v,body})=>{
+      let id=null
+      if(v===1)id=body.customer_id
+      else if(patched&&v===2)id=body.customer?.id
+      const city=v===1?body.billing_city:body.customer?.billing?.city
+      return typeof id==='string'&&city?{decision:'accept',value:{id,city}}:{decision:'review'}
+    })
+  }
+  const verify=()=>verifyBehaviour({fixtures,candidate,run,stage})
+  assert.throws(verify,/interrupted after baseline/)
+  const result=verify()
+  assert.equal(result.behaviour,'passed')
+  assert.deepEqual(verify(),result)
+  assert.deepEqual(computed,['scope','baseline','candidate'])
+  assert.deepEqual(runs,['original','patched'])
+})
+
 test('real Git and isolation bind the scored source to the analyzed revision',
-  {skip:process.env.NIGHTWATCH_ISOLATION!=='1'},async t=>{
+  {skip:(process.env.ROLL_IT_ISOLATION??process.env.NIGHTWATCH_ISOLATION)!=='1'},async t=>{
     const {fixtures,candidate,head,commit}=setup(t)
     writeFileSync('adapter.mjs','throw Error("ignored working copy")')
     const result=await verifyCheckout({fixtures,candidate,scan:scanner})
@@ -82,6 +113,7 @@ test('real Git and isolation bind the scored source to the analyzed revision',
     assert.equal(noScan.behaviour,'passed')
     assert.equal(noScan.status,'blocked')
     for(const source of [compatible.replace('billing?.city','shipping?.city'),
+      compatible.replace('body.customer?.billing?.city','(body.customer?.billing?.city??body.customer?.shipping?.city)'),
       compatible.replace('const id=',"if(v===1)return {decision:'review'};const id=")]){
       const mutant=commit({'adapter.mjs':source},head)
       const rejected=await verifyCheckout({fixtures,candidate:mutant,scan:()=>assert.fail()})
@@ -102,8 +134,9 @@ test('a raw difference that preserves business outputs does not justify a patch'
   let runs=0
   const run=(_source,inputs)=>{
     runs++
+    const perOrder=inputs.length/fixtures.samples.length
     return inputs.map((_,i)=>{
-      const {id,city}=fixtures.samples[Math.floor(i/8)].ledger
+      const {id,city}=fixtures.samples[Math.floor(i/perOrder)].ledger
       return {decision:'accept',value:{id,city}}
     })
   }

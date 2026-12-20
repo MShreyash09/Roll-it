@@ -21,7 +21,7 @@ export function extractRoute(node, routers = new Set(['router'])) {
     return { method, path: path.value, unresolved: 'callbacks' }
   }
 
-  // Nightwatch convention: the last named callback is the controller.
+  // Roll it convention: the last named callback is the controller.
   return {
     method,
     path: path.value,

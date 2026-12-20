@@ -1,4 +1,4 @@
-# Nightwatch | Technical requirements
+# Roll it | Technical requirements
 ## Boundaries
 Use Node 22.18+ on Linux for Omega. Use Tirion as the main development tool and a headless repair worker. Codex contributed the public benchmark and planning documents. Confirm the actual provider integration and permissions before running unattended.
 

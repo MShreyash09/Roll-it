@@ -1,0 +1,80 @@
+[
+  {
+    "id": "stripe-01",
+    "title": "Product feature list",
+    "source": "https://docs.stripe.com/changelog/2024-04-10/renames-features-attribute-product-object",
+    "version": "2024-04-10",
+    "change": "Stripe changed the Product field name from features to marketing_features.",
+    "before": {"features": [{"name": "Weekly exports"}]},
+    "after": {"marketing_features": [{"name": "Weekly exports"}]},
+    "path": ["features", 0, "name"],
+    "policy": "Show the first advertised feature on the product card.",
+    "expected": "repair",
+    "rationale": "The list has a new name. The same index and name field still identify the feature."
+  },
+  {
+    "id": "stripe-02",
+    "title": "Customer subscription selection",
+    "source": "https://docs.stripe.com/changelog/2014-01-31/customers-support-multiple-subscriptions",
+    "version": "2014-01-31",
+    "change": "Stripe replaced the singular subscription on Customer with a subscriptions list to support multiple subscriptions.",
+    "before": {"subscription": {"id": "sub_Core", "status": "active"}},
+    "after": {"subscriptions": {"object": "list", "data": [{"id": "sub_Team", "status": "active"}, {"id": "sub_Core", "status": "active"}]}},
+    "path": ["subscription", "id"],
+    "policy": "Send the ID of the customer's primary active subscription to the entitlement service. The service accepts one ID per customer.",
+    "expected": "review",
+    "rationale": "Two active entries qualify. The response has no primary designation and the sample's previous ID cannot identify the primary subscription for every customer."
+  },
+  {
+    "id": "stripe-03",
+    "title": "Person relationship fields",
+    "source": "https://docs.stripe.com/changelog/2019-10-08/renames-person-object-relationship-attribute",
+    "version": "2019-10-08",
+    "change": "Stripe renamed account_opener to representative inside the relationship object on Person.",
+    "before": {"relationship": {"account_opener": true, "executive": false}},
+    "after": {"relationship": {"representative": true, "executive": false}},
+    "path": ["relationship", "executive"],
+    "policy": "Include a person in the executive roster only when Stripe marks them as an executive.",
+    "expected": "skip",
+    "rationale": "The executive flag remains available at the same path. The rename affects a different role."
+  },
+  {
+    "id": "stripe-04",
+    "title": "Checkout delivery address",
+    "source": "https://docs.stripe.com/changelog/basil/2025-03-31/checkout-session-remove-shipping-details",
+    "version": "2025-03-31.basil",
+    "change": "Stripe moved shipping_details into collected_information on Checkout Sessions.",
+    "before": {"shipping_details": {"address": {"postal_code": "02139"}}},
+    "after": {"collected_information": {"shipping_details": {"address": {"postal_code": "02139"}}}},
+    "path": ["shipping_details", "address", "postal_code"],
+    "policy": "Pass the delivery postal code to the carrier as a string, preserving leading zeros.",
+    "expected": "repair",
+    "rationale": "The address remains inside shipping_details. Prefixing the existing read with collected_information retrieves the same postal code."
+  },
+  {
+    "id": "stripe-05",
+    "title": "Refund balance transaction source",
+    "source": "https://docs.stripe.com/changelog/2015-08-19/balance-transactions-refunds-disputes-specify-source",
+    "version": "2015-08-19",
+    "change": "On balance transactions tied to refunds or disputes, Stripe changed source from the original charge ID to the corresponding refund or dispute ID.",
+    "before": {"type": "refund", "source": "ch_7Kd2"},
+    "after": {"type": "refund", "source": "re_36Nq"},
+    "path": ["source"],
+    "policy": "Group refunds by the original charge ID for reconciliation against the sales ledger.",
+    "expected": "review",
+    "rationale": "The string now identifies a refund. The transaction alone lacks the original charge ID, so reconciliation needs an additional source of data."
+  },
+  {
+    "id": "stripe-06",
+    "title": "Issuing authorization fuel quantity",
+    "source": "https://docs.stripe.com/changelog/2024-06-20/renames-fuel-attribute-authorization-object",
+    "version": "2024-06-20",
+    "change": "Stripe renamed volume_decimal to quantity_decimal within the fuel details on Issuing authorizations.",
+    "before": {"amount": 4200, "currency": "usd", "fuel": {"volume_decimal": "12.5"}},
+    "after": {"amount": 4200, "currency": "usd", "fuel": {"quantity_decimal": "12.5"}},
+    "path": ["amount"],
+    "policy": "Record the authorized amount in cents for USD transactions.",
+    "expected": "skip",
+    "rationale": "The authorization amount remains in the same field. The purchase quantity is irrelevant to this read."
+  }
+]

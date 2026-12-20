@@ -12,7 +12,7 @@ function attempt(number,failed=[]){
 const retry=[attempt(1,['upgrade']),attempt(2)]
 
 function fixture(t,attempts=retry,status='verified'){
-  const dir=mkdtempSync(join(tmpdir(),'nw-recovery-'))
+  const dir=mkdtempSync(join(tmpdir(),'roll-it-recovery-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const path=join(dir,'test.sqlite')
   const calls=[]

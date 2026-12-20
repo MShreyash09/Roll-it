@@ -8,10 +8,11 @@ import {sampleRepository} from '../replay/checkout-sample.mjs'
 import {checkoutFixtures} from '../replay/checkout-demo.mjs'
 
 test('Omega resumes candidate behaviour twice, blocks missing analysis and rejects changed fixtures',
-  {skip:process.env.NIGHTWATCH_OMEGA_TEST!=='1'},t=>{
+  {skip:(process.env.ROLL_IT_OMEGA_TEST??process.env.NIGHTWATCH_OMEGA_TEST)!=='1'},t=>{
     const root=resolve(import.meta.dirname,'..')
     const id='test-'+randomUUID()
-    const campaign=join(root,'.nightwatch','campaign-'+id)
+    const campaign=join(root,'.roll-it','campaign-'+id)
+    mkdirSync(join(root,'.roll-it'),{recursive:true})
     mkdirSync(campaign)
     t.after(()=>rmSync(campaign,{recursive:true,force:true}))
     const {dir,base,head,candidate}=sampleRepository()
@@ -27,6 +28,9 @@ test('Omega resumes candidate behaviour twice, blocks missing analysis and rejec
       assert.ifError(result.error)
       return result
     }
+    const partial=run('--interrupt-after','baseline')
+    assert.equal(partial.status,73,partial.stderr)
+    assert.match(partial.stderr,/interrupted after baseline/)
     const interrupted=run('--interrupt')
     assert.equal(interrupted.status,73,interrupted.stderr)
     function resume(){
@@ -41,7 +45,9 @@ test('Omega resumes candidate behaviour twice, blocks missing analysis and rejec
       assert.equal(report.checkout.candidate.revision,candidate)
       assert.equal(report.checkout.quality.status,'blocked')
       assert.equal(report.checkout.quality.reason,'missing candidate analysis')
-      assert.ok(report.jobs.length>0)
+      const checkout=report.jobs.find(job=>job.consumer==='checkout')
+      assert.deepEqual(checkout.stages.map(s=>[s.name,s.reused]),
+        [['scope',true],['baseline',true],['candidate',false]])
       return report.jobs.map(job=>{
         assert.equal(job.reused,true)
         assert.ok(job.session)

@@ -1,3 +1,4 @@
+import {tool} from '../src/tools.mjs'
 import {mkdtempSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -31,8 +32,8 @@ function getOrder(req,res){
 }`
 
 export function sampleRepository(){
-  const dir=mkdtempSync(join(tmpdir(),'nightwatch-checkout-'))
-  const git=(...args)=>execFileSync('git',['-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+  const dir=mkdtempSync(join(tmpdir(),'roll-it-checkout-'))
+  const git=(...args)=>execFileSync(tool('git'),['-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
     '-c','core.autocrlf=false',...args],{cwd:dir,encoding:'utf8'}).trim()
   git('init','-q')
   function commit(files,parent){

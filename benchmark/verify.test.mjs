@@ -30,7 +30,7 @@ import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 test('local recovery after publish before checkpoint, including second restart',t=>{
- const cwd=mkdtempSync(join(tmpdir(),'nightwatch-'))
+ const cwd=mkdtempSync(join(tmpdir(),'roll-it-'))
  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
  const run=mode=>spawnSync(process.execPath,[join(import.meta.dirname,'recovery.mjs'),mode],{cwd,timeout:5000}).status
  assert.equal(run('interrupt'),73)
@@ -39,4 +39,12 @@ test('local recovery after publish before checkpoint, including second restart',
  assert.equal(run('resume'),0)
  assert.equal(readFileSync(join(cwd,'events'),'utf8'),'verify\npublish\n')
  assert.equal(readFileSync(join(cwd,'checkpoint'),'utf8'),'PR-42')
+})
+
+test('unknown versions cannot authorize a monetary conversion',()=>{
+ for(const v of [3,99,'1','2',true]){
+   for(const amount of [0,1500]){
+     assert.deepEqual(adapt({v,body:{amount}}),{decision:'review'})
+   }
+ }
 })

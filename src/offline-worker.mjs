@@ -1,3 +1,4 @@
+import {withStages} from './stages.mjs'
 import {readFileSync} from 'node:fs'
 import {replay} from '../replay/run.mjs'
 import {repair} from './repair.mjs'
@@ -11,13 +12,14 @@ const compatible=`export function adapt({v,body}){
 }`
 const v2Only=compatible.replace('const id=',"if(v===1)return {decision:'review'};const id=")
 
-async function verify({consumer,rows}){
+async function verify({consumer,rows,checkpoint}){
   if(consumer==='checkout'){
-    const evidence={}
-    let attempt=0
-    const report=repair({rows,request:()=>++attempt===1?v2Only:compatible,
-      save:(name,data)=>{evidence[name]=data}})
-    return {consumer,status:report.status,report,evidence}
+    return withStages(checkpoint,stage=>{
+      const evidence={}
+      const report=repair({rows,stage,request:(_source,_feedback,n)=>n===1?v2Only:compatible,
+        save:(name,data)=>{evidence[name]=data}})
+      return {consumer,status:report.status,report,evidence}
+    })
   }
   if(!['invoice','notification'].includes(consumer)) throw Error('Unknown consumer')
   const {results}=await replay()

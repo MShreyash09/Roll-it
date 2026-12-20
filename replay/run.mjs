@@ -19,7 +19,10 @@ export const original = {
 }
 // Trusted reference only. No model-generated code is loaded into this process.
 export const reference = {
-  invoice: (data,v)=>v==='v1'?data.amount*100:v==='v2'?data.amount:null,
+  invoice: (data,v)=>{
+    if(v==='v1')return data.amount*100
+    return v==='v2'?data.amount:null
+  },
   checkout: (data,v)=>v==='v2'?{id:data.customer.id,city:data.customer.billing.city}:original.checkout(data),
   notification: original.notification
 }

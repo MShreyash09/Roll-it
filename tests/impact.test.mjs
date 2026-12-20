@@ -1,3 +1,4 @@
+import {tool} from '../src/tools.mjs'
 import {example} from '../replay/reproduce-demo.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -34,9 +35,9 @@ import {mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 test('CLI compares committed snapshots even with uncommitted edits',t=>{
- const cwd=mkdtempSync(join(tmpdir(),'nightwatch-git-'))
+ const cwd=mkdtempSync(join(tmpdir(),'roll-it-git-'))
  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
- const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trim()
+ const git=(...args)=>execFileSync(tool('git'),args,{cwd,encoding:'utf8'}).trim()
  git('init','-q')
  mkdirSync(join(cwd,'routes'))
  function commit(files){
@@ -61,9 +62,9 @@ test('CLI compares committed snapshots even with uncommitted edits',t=>{
 })
 
 test('repair scope checks the entire candidate tree without executing it',t=>{
- const cwd=mkdtempSync(join(tmpdir(),'nightwatch-scope-'))
+ const cwd=mkdtempSync(join(tmpdir(),'roll-it-scope-'))
  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
- const git=(...args)=>execFileSync('git',['-c','user.name=Fixture','-c','user.email=test@example.invalid',...args],{cwd,encoding:'utf8'}).trim()
+ const git=(...args)=>execFileSync(tool('git'),['-c','user.name=Fixture','-c','user.email=test@example.invalid',...args],{cwd,encoding:'utf8'}).trim()
  git('init','-q')
  mkdirSync(join(cwd,'routes'))
  function revision(files,parent,mode){

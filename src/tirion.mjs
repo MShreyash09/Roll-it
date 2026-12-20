@@ -1,3 +1,4 @@
+import {tool} from './tools.mjs'
 import {spawnSync} from 'node:child_process'
 import {mkdtempSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -16,15 +17,27 @@ export function generate(source,feedback){
   const env={}
   for(const key of ['TIRION_BUILD_PROVIDER_PROFILE','TIRION_BUILD_BASE_MODEL','PATH','PATHEXT','COMSPEC','WINDIR','ProgramFiles','SystemDrive','USERNAME','SystemRoot','USERPROFILE','HOME','APPDATA','LOCALAPPDATA','TEMP','TMP','LANG'])
     if(process.env[key]) env[key]=process.env[key]
-  const result=spawnSync('tirion',['--in-process','--no-subagents','--deny-tool','*','--no-memory-auto-save',
+  const result=spawnSync(tool('tirion'),['--in-process','--no-subagents','--deny-tool','*','--no-memory-auto-save',
     '--max-model-requests','1','--timeout','150','--prompt','-'],{
-    cwd:mkdtempSync(join(tmpdir(),'nw-tirion-')),input:prompt,env,encoding:'utf8',
+    cwd:mkdtempSync(join(tmpdir(),'roll-it-tirion-')),input:prompt,env,encoding:'utf8',
     timeout:160000,maxBuffer:1024*1024,windowsHide:true})
   if(result.error || result.status!==0){
     if(/no provider is configured/i.test(result.stderr)) throw Error('No Tirion provider configured')
     throw Error('Tirion generation failed (exit '+(result.error?.code??result.status)+')')
   }
-  const code=result.stdout.trim().replace(/^```(?:javascript|js|mjs)?\s*\n([\s\S]*?)\n```$/i,'$1')
+  return parseReply(result.stdout)
+}
+
+export function parseReply(reply){
+  const text=reply.trim()
+  const lines=text.split(/\r?\n/)
+  let code=text
+  if(text.startsWith('```')){
+    const header=lines[0].trimEnd().toLowerCase()
+    if(!['```','```js','```mjs','```javascript'].includes(header)||lines.at(-1)!=='```')
+      throw Error('Invalid Tirion code fence')
+    code=lines.slice(1,-1).join('\n').trim()
+  }
   if(!code || Buffer.byteLength(code)>8192) throw Error('Invalid Tirion response size')
   return code
 }
