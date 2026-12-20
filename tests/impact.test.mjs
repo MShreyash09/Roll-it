@@ -78,11 +78,11 @@ test('repair scope checks the entire candidate tree without executing it',t=>{
  const first=revision(base),second=revision(head,first)
  const patch={'invoice.ts':base['invoice.ts'].replace('p.price','p.amount')}
  const candidate=revision(patch,second)
- function check(sha,adapter='invoice.ts',target=second,incomplete=false){
+ function check(sha,adapter='invoice.ts',target=second,editSamples){
    const {fixtures}=example()
    fixtures.base=first
    fixtures.head=target
-   if(incomplete) fixtures.samples.pop()
+   editSamples?.(fixtures.samples)
    const run=spawnSync(process.execPath,[join(import.meta.dirname,'../src/impact.mjs'),first,target,'--scope',sha,adapter],
      {cwd,encoding:'utf8',input:JSON.stringify(fixtures)})
    assert.equal(run.status,2,run.stderr)
@@ -96,7 +96,13 @@ test('repair scope checks the entire candidate tree without executing it',t=>{
  assert.equal(valid.status,'in scope')
  assert.equal(valid.newBlob,git('rev-parse',candidate+':invoice.ts'))
  assert.match(check(candidate,'title.jsx').reason,/no reproduced/)
- assert.match(check(candidate,'invoice.ts',second,true).reason,/unresolved/)
+ assert.match(check(candidate,'invoice.ts',second,samples=>samples.pop()).reason,/unresolved/)
+ const mixed=check(candidate,'invoice.ts',second,samples=>{
+   const title=samples.find(sample=>sample.file==='title.jsx')
+   title.after={...title.after,status:500}
+ })
+ assert.equal(mixed.status,'blocked')
+ assert.match(mixed.reason,/unresolved/)
  assert.match(check(revision({...patch,'sonar-project.properties':'x'},second)).reason,/exactly one/)
  assert.match(check(revision(patch,second,true)).reason,/mode/)
  assert.match(check(revision({},second)).reason,/exactly one/)

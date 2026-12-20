@@ -125,3 +125,27 @@ A worker interrupted before its result commits may run again. Run one
 coordinator per campaign. A different Git HEAD, tracked workflow input,
 Node or Omega version, or isolated runtime requires a fresh campaign ID.
 Closed or conflicting simulated drafts block recovery.
+
+## Verify a committed checkout adapter
+
+From Nightwatch run `node replay/checkout-demo.mjs` with the isolated Linux
+runtime described above. The demo creates a temporary Git repository, reads
+the adapter blobs from three synthetic revisions and tests checkout across
+V1, V2 and rollback. It uses trusted recorded pairs and a separate ledger.
+The expected offline result is behaviour passed and quality blocked
+(exit 2). No remote analysis, model request or publication occurs.
+
+To inspect a checkout matching the approved client in replay/checkout-sample.mjs,
+run the trusted CLI from the target repository root. Prepare trusted JSON
+using checkoutFixtures in replay/checkout-demo.mjs with the actual full
+baseline and provider commit IDs. Keep the ledger outside the candidate tree.
+
+    Get-Content -Raw fixtures.json | node C:/path/to/night-watch/src/check-checkout.mjs CANDIDATE_SHA
+
+To read an existing SonarQube Cloud branch analysis, append the branch name
+and compute engine task ID and set SONAR_TOKEN on the trusted host. The
+configured project must support branch analysis and access to analyzed
+source. The reader checks the branch, analysis, Git revision, adapter bytes
+and gate. Missing or mismatched evidence blocks review. Exit 0 means ready
+for human review only. Exit 1 indicates an execution error. The offline
+Omega recovery drill remains a separate control with a simulated draft.

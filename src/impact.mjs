@@ -1,20 +1,9 @@
 import {repairScope} from './repair-scope.mjs'
 import {readFileSync} from 'node:fs'
 import {reproduce} from './reproduce.mjs'
-import {execFileSync} from 'node:child_process'
-import {supported} from './discovery/discover.mjs'
+import {snapshot} from './snapshot.mjs'
+
 import {impact} from './discovery/impact.mjs'
-const git=(...args)=>execFileSync('git',args,{encoding:'utf8',maxBuffer:16*1024*1024})
-function snapshot(ref){
-  if(!ref||!/^([a-f0-9]{7,40}|HEAD)$/i.test(ref))throw Error('Use a commit SHA or HEAD')
-  const sha=git('rev-parse','--verify',ref+'^{commit}').trim()
-  const files={}
-  for(const file of git('ls-tree','-r','-z','--name-only',sha).split('\0')){
-    if(!supported(file)||/(^|\/)(node_modules|dist|build|coverage|vendor)\//.test(file))continue
-    files[file]=git('cat-file','blob',sha+':'+file)
-  }
-  return {sha,files}
-}
 const base=snapshot(process.argv[2]),head=snapshot(process.argv[3]??'HEAD')
 const result=impact(base.files,head.files)
 const mode=process.argv[4]

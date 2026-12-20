@@ -6,7 +6,12 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {campaign} from '../src/campaign.mjs'
 
-function fixture(t){
+function attempt(number,failed=[]){
+  return {number,sha256:String(number).repeat(64),outputDigest:'a'.repeat(64),failed}
+}
+const retry=[attempt(1,['upgrade']),attempt(2)]
+
+function fixture(t,attempts=retry,status='verified'){
   const dir=mkdtempSync(join(tmpdir(),'nw-recovery-'))
   t.after(()=>rmSync(dir,{recursive:true,force:true}))
   const path=join(dir,'test.sqlite')
@@ -14,7 +19,7 @@ function fixture(t){
   function dispatch({consumer}){
     calls.push(consumer)
     const result=consumer==='checkout'
-      ?{consumer,status:'verified',report:{attempts:[{failed:['rollback']},{failed:[],sha256:'a'.repeat(64)}]}}
+      ?{consumer,status,report:{attempts}}
       :{consumer,status:'passed'}
     return {session:'session-'+calls.length,result}
   }
@@ -24,6 +29,18 @@ function fixture(t){
   }
   const run=options=>campaign({path,pin:'one',makeRows:()=>[],dispatch,...options})
   return {run,calls,sql,dispatch}
+}
+
+for(const attempts of [[attempt(1)],retry]){
+  test('creates a local draft for the passing attempt '+attempts.length,t=>{
+    const {run,sql}=fixture(t,attempts)
+    const result=run()
+    const candidate=attempts.at(-1).sha256
+    assert.equal(result.status,'complete')
+    assert.equal(result.publish,false)
+    assert.deepEqual(result.simulatedDraft,{candidate,created:true})
+    for(const table of ['drafts','receipts']) assert.equal(sql('SELECT * FROM '+table)[0].candidate,candidate)
+  })
 }
 
 test('two resumes reconcile one simulated draft without repeating verification',t=>{
@@ -68,13 +85,27 @@ test('closed or conflicting drafts stop recovery',t=>{
   assert.throws(()=>run(),/conflicting/)
 })
 
-test('blocked checkout produces no simulated draft',t=>{
-  const {run,sql,dispatch}=fixture(t)
-  const result=run({dispatch(task){
-    const job=dispatch(task)
-    if(task.consumer==='checkout') job.result.status='blocked'
-    return job
-  }})
-  assert.equal(result.status,'blocked')
-  assert.equal(sql('SELECT * FROM drafts').length,0)
-})
+for(const [name,attempts,status] of [
+  ['blocked checkout',retry,'blocked'],
+  ['exhausted retries',[attempt(1,['rollback']),attempt(2,['review'])],'rejected'],
+  ['failed final attempt marked verified',[attempt(1,['rollback']),attempt(2,['review'])]],
+  ['empty history',[]],
+  ['non-array history',{0:attempt(1),length:1}],
+  ['null attempt',[null]],
+  ['out-of-order attempt',[attempt(2)]],
+  ['retry after success',[attempt(1),attempt(2)]],
+  ['extra attempt',[attempt(1,['upgrade']),attempt(2,['review']),attempt(3)]],
+  ['malformed failure list',[attempt(1,'')]],
+  ['malformed failure reason',[attempt(1,[null]),attempt(2)]],
+  ['invalid first hash',[{...retry[0],sha256:'bad'},attempt(2)]],
+  ['invalid candidate hash',[{...attempt(1),sha256:'bad'}]],
+  ['missing output digest',[{...attempt(1),outputDigest:undefined}]]
+]){
+  test(name+' produces no draft or receipt',t=>{
+    const {run,sql}=fixture(t,attempts,status)
+    const result=run()
+    assert.equal(result.status,'blocked')
+    assert.equal(result.publish,false)
+    for(const table of ['drafts','receipts']) assert.equal(sql('SELECT * FROM '+table).length,0)
+  })
+}

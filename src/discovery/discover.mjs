@@ -24,7 +24,7 @@ function shape(fn){
   }})
   return outputs.length===1?outputs[0]:null
 }
-function reads(call){
+function reads(call,response=false){
   let p=call
   if(p.parentPath.isAwaitExpression())p=p.parentPath
   if(!p.parentPath.isVariableDeclarator())return null
@@ -36,6 +36,10 @@ function reads(call){
   for(const ref of refs){
     const parent=ref.parentPath
     if(!parent.isMemberExpression()||parent.node.computed||ref.key!=='object')return null
+    // Header lookups belong to the HTTP response, never the parsed JSON object.
+    if(response && parent.node.property.name==='headers' &&
+       parent.parentPath.isMemberExpression() && parent.parentPath.node.property.name==='get' &&
+       parent.parentPath.parentPath.isCallExpression()) continue
     if(parent.node.property.name==='json'&&parent.parentPath.isCallExpression()){
       const inner=reads(parent.parentPath)
       if(!inner)return null
@@ -87,7 +91,7 @@ export function discover(files){
       if(c.name==='fetch'&&!p.scope.getBinding('fetch')){
         const path=url(args[0])
         if(!path?.startsWith('/')||path.startsWith('//')||args.length>1)return warn('unresolved fetch')
-        consumers.push({...at,method:'GET',path:path.split('?')[0],fields:reads(p)})
+        consumers.push({...at,method:'GET',path:path.split('?')[0],fields:reads(p,true)})
         return
       }
       const id=c.object?.name

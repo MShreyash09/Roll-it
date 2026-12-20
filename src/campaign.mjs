@@ -3,6 +3,19 @@ import {createHash} from 'node:crypto'
 
 export const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const consumers=['invoice','notification','checkout']
+const validDigest=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value)
+
+function verifiedCandidate(attempts){
+  if(!Array.isArray(attempts)||attempts.length<1||attempts.length>2) return
+  for(const [index,attempt] of attempts.entries()){
+    if(attempt?.number!==index+1||!validDigest(attempt.sha256)||!validDigest(attempt.outputDigest)) return
+    const {failed}=attempt
+    if(!Array.isArray(failed)||failed.some(reason=>typeof reason!=='string'||!reason.trim())) return
+    // Repair stops at the first pass, so only the final attempt may pass.
+    if((failed.length===0)!==(index===attempts.length-1)) return
+  }
+  return attempts.at(-1).sha256
+}
 
 export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{}}){
   const db=new DatabaseSync(path)
@@ -55,11 +68,9 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{}}){
       jobs.push({...summary,status:result.status,attempts:result.report?.attempts})
     }
     const report={pin,jobs,publish:false,mode:'offline',status:'blocked'}
-    const attempts=jobs[2].attempts
-    if(jobs[0].status!=='passed'||jobs[1].status!=='passed'||jobs[2].status!=='verified'||
-       attempts?.length!==2||!attempts[0].failed.includes('rollback')||attempts[1].failed.length||
-       !/^[a-f0-9]{64}$/.test(attempts[1].sha256)) return report
-    const candidate=attempts[1].sha256
+    if(jobs[0].status!=='passed'||jobs[1].status!=='passed'||jobs[2].status!=='verified') return report
+    const candidate=verifiedCandidate(jobs[2].attempts)
+    if(!candidate) return report
     // Simulate a separately committed remote side effect before our receipt.
     const created=transaction(()=>{
       const draft=db.prepare('SELECT * FROM drafts WHERE consumer=?').get('checkout')

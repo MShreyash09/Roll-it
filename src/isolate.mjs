@@ -1,9 +1,11 @@
+import {resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 
+const hostRoot=resolve(import.meta.dirname,'..')
 const runtime='.nightwatch/runtime/package/bin/node'
-export const runtimeDigest=()=>createHash('sha256').update(readFileSync(runtime)).digest('hex')
+export const runtimeDigest=()=>createHash('sha256').update(readFileSync(resolve(hostRoot,runtime))).digest('hex')
 
 // Only source and public input values cross the boundary. No oracle or repository mount.
 const worker=[
@@ -22,7 +24,7 @@ export function isolated(source,inputs){
     '--symlink','usr/lib64','/lib64','--ro-bind',runtime,'/node','--dev','/dev',
     '--remount-ro','/','/node','--permission','--max-old-space-size=64','--input-type=module','-e',worker]
   if(process.platform==='win32') cmd.unshift('wsl.exe','--exec')
-  const result=spawnSync(cmd[0],cmd.slice(1),{input:JSON.stringify({source,inputs}),
+  const result=spawnSync(cmd[0],cmd.slice(1),{cwd:hostRoot,input:JSON.stringify({source,inputs}),
     encoding:'utf8',timeout:15000,maxBuffer:1024*1024,windowsHide:true})
   if(result.error || result.status!==0){
     if(result.error || [125,126,127].includes(result.status) || /^(bwrap|prlimit|wsl):/im.test(result.stderr))
