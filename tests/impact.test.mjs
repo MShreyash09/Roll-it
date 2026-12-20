@@ -1,3 +1,4 @@
+import {example} from '../replay/reproduce-demo.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {impact} from '../src/discovery/impact.mjs'
@@ -51,4 +52,10 @@ test('CLI compares committed snapshots even with uncommitted edits',t=>{
  const report=JSON.parse(run.stdout)
  assert.equal(report.head,second)
  assert.deepEqual(report.findings[0].broken,['price'])
+ const {fixtures}=example()
+ fixtures.base=first
+ fixtures.head=second
+ const replay=spawnSync(process.execPath,[join(import.meta.dirname,'../src/impact.mjs'),first,second,'--replay'],{cwd,encoding:'utf8',input:JSON.stringify(fixtures)})
+ assert.equal(replay.status,2,replay.stderr)
+ assert.deepEqual(JSON.parse(replay.stdout).results.map(r=>r.status),['difference reproduced','observed reads preserved'])
 })

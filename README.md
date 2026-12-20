@@ -31,3 +31,14 @@ Replace abc1234 with an approved commit. To save JSON in PowerShell use a traili
 Assume a single provider and direct relative fetch calls using await and response.json(). Results are candidate impacts. Cross-repository resolution, nested mounts, imported handlers, Axios, wrappers, dynamic dispatch and full data flow are incomplete or unsupported. Unsupported patterns can be missed entirely. Changed values and units require behavioural checks. Parse errors conservatively trigger review. The prototype reads each source blob separately and targets small repositories.
 
 See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. Live Omega orchestration and Tirion repair are pending. The public examples are not hidden benchmark results.
+## Reproduce observed differences
+
+Run node replay/reproduce-demo.mjs for both synthetic scenarios. A rename removes price. A unit change preserves the field but changes the value. Both violate the declared price expectation. A matching title says nothing about unobserved fields.
+
+For Git snapshots, provide a trusted JSON file on stdin. In PowerShell use:
+
+    Get-Content -Raw fixtures.json | node src/impact.mjs BASE_SHA HEAD_SHA --replay
+
+Use full commit IDs for base and head in the JSON. Each sample targets a baseline consumer source file and call line. See replay/reproduce-demo.mjs for the sample structure. Supply the same order ID for transaction, before.id and after.id, one shared request, paired HTTP 200 bodies and independently reviewed expected field values. Provide samples for every consumer. Use synthetic data without credentials. Store reports outside the worker checkout.
+
+Exit 2 includes differences, incomplete coverage and contradictory evidence. This checks field observations only. It cannot establish why a price changed or whether later application logic compensates. It trusts the supplied snapshot provenance and does not run arbitrary application code. Publication stays disabled.

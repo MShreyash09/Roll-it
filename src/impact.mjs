@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs'
+import {reproduce} from './reproduce.mjs'
 import {execFileSync} from 'node:child_process'
 import {supported} from './discovery/discover.mjs'
 import {impact} from './discovery/impact.mjs'
@@ -14,5 +16,13 @@ function snapshot(ref){
 }
 const base=snapshot(process.argv[2]),head=snapshot(process.argv[3]??'HEAD')
 const result=impact(base.files,head.files)
-console.log(JSON.stringify({base:base.sha,head:head.sha,...result},null,2))
-if(!result.findings.length||result.unknown.length||result.findings.some(f=>f.status!=='no detected removal'))process.exitCode=2
+if (process.argv[4] === '--replay') {
+  const fixtures=JSON.parse(readFileSync(0,'utf8').replace(/^\uFEFF/,''))
+  const evidence=reproduce(result,fixtures,base.sha,head.sha)
+  console.log(JSON.stringify(evidence,null,2))
+  if(evidence.needsReview)process.exitCode=2
+} else {
+  if(process.argv[4])throw Error('Expected --replay')
+  console.log(JSON.stringify({base:base.sha,head:head.sha,...result},null,2))
+  if(!result.findings.length||result.unknown.length||result.findings.some(f=>f.status!=='no detected removal'))process.exitCode=2
+}
