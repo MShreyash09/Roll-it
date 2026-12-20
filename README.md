@@ -30,7 +30,7 @@ Replace abc1234 with an approved commit. To save JSON in PowerShell use a traili
 
 Assume a single provider and direct relative fetch calls using await and response.json(). Results are candidate impacts. Cross-repository resolution, nested mounts, imported handlers, Axios, wrappers, dynamic dispatch and full data flow are incomplete or unsupported. Unsupported patterns can be missed entirely. Changed values and units require behavioural checks. Parse errors conservatively trigger review. The prototype reads each source blob separately and targets small repositories.
 
-See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. The synthetic checkout pilot supports Tirion. Live Omega orchestration is pending. The public examples are not hidden benchmark results.
+See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. The synthetic checkout pilot supports Tirion. Omega dispatches offline verification jobs with local recovery. The public examples are not hidden benchmark results.
 ## Reproduce observed differences
 
 Run node replay/reproduce-demo.mjs for both synthetic scenarios. A rename removes price. A unit change preserves the field but changes the value. Both violate the declared price expectation. A matching title says nothing about unobserved fields.
@@ -94,3 +94,34 @@ apply a patch, run a candidate Sonar scan or authorize publication.
 Inspect .nightwatch/checkout-*/report.json and the associated local files.
 Exit 0 means the synthetic suite passed, 2 means blocked or rejected by the
 verifier, and 1 indicates a runtime or provider failure.
+
+## Offline Omega orchestration and recovery
+
+Run from the repository root with Node 22.18+ (node:sqlite), Git, Omega
+1.5.0 installed globally via npm, and the isolated checkout runtime above.
+On Windows the launcher uses the default npm prefix under APPDATA.
+
+    node src/omega.mjs morning-01 --interrupt
+    node src/omega.mjs morning-01
+    node src/omega.mjs morning-01
+
+Use a fresh campaign ID for a new drill. The first command deliberately exits
+73 after creating a local simulated draft and before recording its receipt.
+Both resumes should report complete, reused=true for all three jobs and
+created=false for the draft. Omit --interrupt for a normal uninterrupted run.
+A blocked verification exits 2. Runtime errors exit 1.
+
+Nightwatch schedules three sequential commands via Omega subagent run.
+Invoice and notification use trusted HTTP replay controls. Checkout runs a
+V2-only control followed by a compatible reference inside Bubblewrap.
+No Tirion calls, model credentials or GitHub writes are required. Publication
+stays disabled. The simulated draft tests local reconciliation only.
+
+The ignored .nightwatch/campaign-<id>/ directory holds Omega sessions.json
+and Nightwatch state.sqlite. The database stores generated fixtures,
+per-consumer reports, checkout source and attempts, session IDs, hashes,
+completion times, simulated drafts and receipts. A completed job is reused.
+A worker interrupted before its result commits may run again. Run one
+coordinator per campaign. A different Git HEAD, tracked workflow input,
+Node or Omega version, or isolated runtime requires a fresh campaign ID.
+Closed or conflicting simulated drafts block recovery.
