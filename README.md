@@ -149,3 +149,44 @@ source. The reader checks the branch, analysis, Git revision, adapter bytes
 and gate. Missing or mismatched evidence blocks review. Exit 0 means ready
 for human review only. Exit 1 indicates an execution error. The offline
 Omega recovery drill remains a separate control with a simulated draft.
+
+## Check a candidate through Omega
+
+Run from the Nightwatch root with the same WSL runtime, Omega installation
+and trusted checkout fixtures described above. Use synthetic records. The
+target repo must contain the approved checkout sample client and a single
+adapter repair commit directly on the provider revision.
+
+    node src/omega.mjs review-01 --candidate REPO FULL_CANDIDATE_SHA FIXTURES_JSON
+
+Supply the local target repository path, the full lowercase candidate SHA
+and a trusted JSON file outside the target tree. Its base and head must be
+full commit IDs. Omega still runs invoice and notification as reference
+controls. The checkout worker now inspects the specified Git history,
+checks repair scope, and executes the actual committed adapter in isolation.
+This mode never generates a patch, uses Tirion, or creates a draft.
+
+Without scan evidence the result stays blocked (exit 2). To check an
+existing analysis with SONAR_TOKEN on the host, repeat the same command
+with the Sonar branch and compute engine task ID.
+
+    node src/omega.mjs review-01 --candidate REPO FULL_CANDIDATE_SHA FIXTURES_JSON --sonar BRANCH TASK_ID
+
+The host reads Sonar only after all three jobs pass. Every resume checks
+quality again. A previously passing scan cannot substitute for missing or
+stale evidence. Exit 0 means ready for human review. Publication stays
+disabled. Exit 1 indicates an execution error.
+
+For a recovery drill add --interrupt to the first candidate invocation.
+It exits 73 after saving the behaviour result. Resume without --interrupt.
+The same campaign reuses completed work and can take a new scan task ID.
+Changed fixtures, candidate, paths, verifier inputs or mode require a new
+campaign ID. The private state.sqlite file records worker output in jobs
+and host quality checks in decisions. Treat Omega session logs and reports
+as private because they may contain synthetic ledger values.
+
+To test both the real Omega interruption and Bubblewrap locally in PowerShell:
+
+    $env:NIGHTWATCH_OMEGA_TEST='1'
+    $env:NIGHTWATCH_ISOLATION='1'
+    npm.cmd test

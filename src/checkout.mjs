@@ -46,7 +46,7 @@ function evaluate(source,rows,run){
   }))
 }
 
-export async function verifyCheckout({fixtures,candidate,run=isolated,scan}){
+export function verifyBehaviour({fixtures,candidate,run=isolated}){
   const base=snapshot(fixtures.base),head=snapshot(fixtures.head)
   const report={base:base.sha,head:head.sha,status:'blocked',publish:false}
   const block=reason=>({...report,reason})
@@ -75,12 +75,20 @@ export async function verifyCheckout({fixtures,candidate,run=isolated,scan}){
   const patched=evaluate(next.toString(),rows,run)
   report.patched=patched
   if(!patched||patched.some(r=>!r.pass))return block('candidate failed behaviour checks')
-  report.behaviour='passed'
+  return {...report,behaviour:'passed'}
+}
+
+export async function finishCheckout(report,scan){
+  if(report.behaviour!=='passed')return report
   let evidence
   if(scan){
-    try{evidence=await scan(identity)}catch{return block('candidate scanner unavailable')}
+    try{evidence=await scan({...report.candidate})}catch{return {...report,reason:'candidate scanner unavailable'}}
   }
-  report.quality=candidateGate(identity,evidence)
-  if(report.quality.status!=='passed')return block(report.quality.reason)
-  return {...report,status:'ready for human review'}
+  const quality=candidateGate(report.candidate,evidence)
+  if(quality.status!=='passed')return {...report,quality,reason:quality.reason}
+  return {...report,quality,status:'ready for human review'}
+}
+
+export async function verifyCheckout({fixtures,candidate,run,scan}){
+  return finishCheckout(verifyBehaviour({fixtures,candidate,run}),scan)
 }

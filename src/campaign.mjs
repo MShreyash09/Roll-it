@@ -17,7 +17,7 @@ function verifiedCandidate(attempts){
   return attempts.at(-1).sha256
 }
 
-export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{}}){
+export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='offline'}){
   const db=new DatabaseSync(path)
   function transaction(fn){
     db.exec('BEGIN IMMEDIATE')
@@ -47,8 +47,13 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{}}){
       return JSON.parse(fixtures)
     })
     const jobs=[]
+    let checkout
     for(const consumer of consumers){
-      const task=consumer==='checkout'?{consumer,rows}:{consumer}
+      const task={consumer}
+      if(consumer==='checkout'){
+        if(mode==='candidate') task.candidate=rows
+        else task.rows=rows
+      }
       const input=digest([pin,task])
       const job=transaction(()=>{
         const saved=db.prepare('SELECT * FROM jobs WHERE consumer=?').get(consumer)
@@ -65,9 +70,11 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{}}){
       })
       const {output,...summary}=job
       const result=JSON.parse(output)
+      if(consumer==='checkout') checkout=result.report
       jobs.push({...summary,status:result.status,attempts:result.report?.attempts})
     }
-    const report={pin,jobs,publish:false,mode:'offline',status:'blocked'}
+    const report={pin,jobs,publish:false,mode,status:'blocked'}
+    if(mode==='candidate') return {...report,checkout}
     if(jobs[0].status!=='passed'||jobs[1].status!=='passed'||jobs[2].status!=='verified') return report
     const candidate=verifiedCandidate(jobs[2].attempts)
     if(!candidate) return report
