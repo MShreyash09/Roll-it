@@ -30,7 +30,7 @@ Replace abc1234 with an approved commit. To save JSON in PowerShell use a traili
 
 Assume a single provider and direct relative fetch calls using await and response.json(). Results are candidate impacts. Cross-repository resolution, nested mounts, imported handlers, Axios, wrappers, dynamic dispatch and full data flow are incomplete or unsupported. Unsupported patterns can be missed entirely. Changed values and units require behavioural checks. Parse errors conservatively trigger review. The prototype reads each source blob separately and targets small repositories.
 
-See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. Live Omega orchestration and Tirion repair are pending. The public examples are not hidden benchmark results.
+See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. The synthetic checkout pilot supports Tirion. Live Omega orchestration is pending. The public examples are not hidden benchmark results.
 ## Reproduce observed differences
 
 Run node replay/reproduce-demo.mjs for both synthetic scenarios. A rename removes price. A unit change preserves the field but changes the value. Both violate the declared price expectation. A matching title says nothing about unobserved fields.
@@ -59,3 +59,38 @@ Read repair.status for the scope verdict. An in-scope result records both blob
 IDs and still exits 2 because the original regression needs independent verification.
 A blocked result includes a reason and exits 2. Execution errors exit 1.
 Scope alone cannot prove rollback compatibility, scan quality or safe behavior.
+
+## Isolated checkout repair pilot
+
+Use PowerShell from the repository root with Tirion on Windows and Ubuntu x64
+in WSL with Bubblewrap, prlimit, timeout and unprivileged user namespaces.
+Prepare the dedicated Linux runtime once. The archive and reports stay ignored.
+
+    New-Item -ItemType Directory -Force .nightwatch/runtime
+    npm.cmd pack node-linux-x64@22.24.0 --pack-destination .nightwatch/runtime --ignore-scripts
+    tar -xf .nightwatch/runtime/node-linux-x64-22.24.0.tgz -C .nightwatch/runtime package/bin/node
+    $env:NIGHTWATCH_ISOLATION='1'
+    node --test tests/repair.test.mjs
+
+The tests are offline. For a live run, configure a signed-in Tirion Build
+profile and model. TIRION_BUILD_PROVIDER_PROFILE and TIRION_BUILD_BASE_MODEL
+can override the defaults for this shell. Model calls may incur charges.
+
+    node src/repair.mjs
+
+Use --single to disable the retry. The pilot sends a synthetic checkout
+adapter and failure categories to Tirion with tools disabled. It accepts
+only a standalone module exporting synchronous adapt({v,body}). The first
+candidate is saved before execution. On verification failure, the second
+prompt includes that candidate and failed phases. Generation errors stop the run.
+
+Each candidate runs in a fresh Bubblewrap namespace with no checkout mount,
+no inherited environment or external network, and time and output limits.
+The host compares exact IDs and billing cities across V1, V2 and rollback
+to V1, plus unsupported versions and malformed inputs. Only the host has
+expected outputs. This is a local pilot for synthetic inputs. It does not
+apply a patch, run a candidate Sonar scan or authorize publication.
+
+Inspect .nightwatch/checkout-*/report.json and the associated local files.
+Exit 0 means the synthetic suite passed, 2 means blocked or rejected by the
+verifier, and 1 indicates a runtime or provider failure.
