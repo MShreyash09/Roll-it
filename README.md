@@ -42,3 +42,20 @@ For Git snapshots, provide a trusted JSON file on stdin. In PowerShell use:
 Use full commit IDs for base and head in the JSON. Each sample targets a baseline consumer source file and call line. See replay/reproduce-demo.mjs for the sample structure. Supply the same order ID for transaction, before.id and after.id, one shared request, paired HTTP 200 bodies and independently reviewed expected field values. Provide samples for every consumer. Use synthetic data without credentials. Store reports outside the worker checkout.
 
 Exit 2 includes differences, incomplete coverage and contradictory evidence. This checks field observations only. It cannot establish why a price changed or whether later application logic compensates. It trusts the supplied snapshot provenance and does not run arbitrary application code. Publication stays disabled.
+
+## Check a proposed repair
+
+From the repository being inspected, run the trusted CLI with the same replay fixtures.
+Choose the approved adapter path independently of the repair worker.
+
+    Get-Content -Raw fixtures.json | node src/impact.mjs BASE_SHA HEAD_SHA --scope CANDIDATE_SHA invoice.ts
+
+The candidate must be a single commit directly on HEAD_SHA. The adapter must be
+unchanged between BASE_SHA and HEAD_SHA and have a reproduced difference with
+complete replay coverage. Only a content edit to that regular file is allowed.
+The check compares committed trees only. It never runs candidate code.
+
+Read repair.status for the scope verdict. An in-scope result records both blob
+IDs and still exits 2 because the original regression needs independent verification.
+A blocked result includes a reason and exits 2. Execution errors exit 1.
+Scope alone cannot prove rollback compatibility, scan quality or safe behavior.
