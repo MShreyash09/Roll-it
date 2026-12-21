@@ -59,7 +59,9 @@ const {file,hash}=JSON.parse(readFileSync(0,'utf8'))
 const bytes=readFileSync(file)
 if(createHash('sha256').update(bytes).digest('hex')!==hash)throw Error('Input changed')
 const results=JSON.parse(bytes).map(row=>{
-  if(Object.keys(row).sort().join(',')!=='after,before,path')throw Error('Unexpected input field')
+  if(Object.keys(row).length!==3||
+    !['before','after','path'].every(key=>Object.prototype.propertyIsEnumerable.call(row,key)))
+    throw Error('Unexpected input field')
   try{return predict(row)}catch{return {error:'execution failed',presence:'abstain',shape:'abstain',
     exact:'abstain',static:'abstain',replay:'abstain'}}
 })

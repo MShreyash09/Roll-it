@@ -44,6 +44,8 @@ The GitHub CVSS case models the migration away from a deprecated property. It as
 
 ## Reproduce
 
+The [v1.1 regression manifest](freeze-v1.1.json) pins the updated runner and predictor. Tirion generated the input validation fix. The worker now checks the three required fields directly, independent of their order. All cases, labels, scoring rules and detector code are unchanged. To reproduce the original v1 run, use commit `67645cc` in a separate checkout.
+
 From the repository root, install the locked dependencies and choose one command.
 
     node benchmark/migrations/run.mjs --omega

@@ -14,12 +14,12 @@ const files=[...sets.map(name=>dir+name+'.json'),dir+'protocol.md',dir+'predict.
   'src/discovery/discover.mjs','src/discovery/impact.mjs','src/discovery/routeExtractor.mjs',
   'src/reproduce.mjs','package-lock.json']
 const manifest=Object.fromEntries(files.map(path=>[path,hash(read(path))]))
-const lock=dir+'freeze-v1.json'
+const lock=dir+'freeze-v1.1.json'
 const args=process.argv.slice(2)
 const freeze=args.length===1&&args[0]==='--freeze'
 const omega=args.length===1&&args[0]==='--omega'
 if(args.length&&!freeze&&!omega)throw Error('Expected no options, --freeze or --omega')
-if(!freeze&&!isDeepStrictEqual(manifest,JSON.parse(read(lock))))throw Error('Frozen files changed. Do not overwrite v1.')
+if(!freeze&&!isDeepStrictEqual(manifest,JSON.parse(read(lock))))throw Error('Frozen files changed. Do not overwrite v1.1.')
 const rows=sets.flatMap(name=>{
   const data=JSON.parse(read(dir+name+'.json').replace(/^\uFEFF/,''))
   if(data.length!==6)throw Error('Expected six cases for '+name)
