@@ -26,9 +26,9 @@ function validate(report,candidate){
     throw Error('Checkout evidence does not match the pinned candidate')
 }
 
-export async function candidateCampaign({path,pin,candidate,dispatch,scan,afterBehaviour}){
+export async function candidateCampaign({path,pin,candidate,dispatch,scan,afterBehaviour,onProgress}){
   const run=campaign({path,pin:digest(['candidate',pin,candidate]),mode:'candidate',
-    makeRows:()=>candidate,dispatch})
+    makeRows:()=>candidate,dispatch,onProgress})
   validate(run.checkout,candidate)
   if(run.jobs.some(job=>job.status!=='passed')||run.checkout.behaviour!=='passed')
     return {...run,reason:run.checkout.reason??'control or checkout failed'}

@@ -1,7 +1,7 @@
 const text=value=>typeof value==='string' && value.length>0 && value.trim()===value
 const blocked=reason=>({status:'blocked',reason,publish:false})
 
-function candidateBranch(name){
+export function candidateBranch(name){
   if(!text(name)||/\s/.test(name))return false
   const lower=name.toLowerCase()
   return lower!=='main'&&lower!=='origin/main'&&!lower.startsWith('refs/')

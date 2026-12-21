@@ -64,7 +64,7 @@ Replace abc1234 with an approved commit. To save JSON in PowerShell use a traili
 
 Assume a single provider and direct relative fetch calls using await and response.json(). Results are candidate impacts. Cross-repository resolution, nested mounts, imported handlers, Axios, wrappers, dynamic dispatch and full data flow are incomplete or unsupported. Unsupported patterns can be missed entirely. Changed values and units require behavioural checks. Parse errors conservatively trigger review. The prototype reads each source blob separately and targets small repositories.
 
-See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. Tirion generated the live Omega checkout worker, CLI routing, repair prompt and core live tests. Codex coordinated the work, reviewed the generated changes and added integration checks. Omega uses offline controls by default. Use --live for synthetic checkout generation. The public examples are not hidden benchmark results.
+See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. Tirion generated the live Omega checkout worker, CLI routing, repair prompt, candidate verification, report writer and core tests. Codex coordinated the work, reviewed the generated changes and added integration checks. Omega uses offline controls by default. Use --live for synthetic checkout generation. The public examples are not hidden benchmark results.
 ## Reproduce observed differences
 
 Run node replay/reproduce-demo.mjs for both synthetic scenarios. A rename removes price. A unit change preserves the field but changes the value. Both violate the declared price expectation. A matching title says nothing about unobserved fields.
@@ -186,9 +186,21 @@ outputs. A first pass finishes verification. On failure Tirion gets one
 retry with the original and previous source. Unavailable generation blocks
 the job without substituting a reference. A rejected or blocked campaign
 exits 2. Inspect `checkout.baselineFailures`, `checkout.attempts`, the
-checkout job's stages and `publish: false`. Completion creates only a
-simulated local draft. Candidate Sonar verification is a separate workflow
-using `--candidate`. The two modes cannot be combined.
+checkout job's stages and `publish: false`. A passing isolation result exports
+`.roll-it/campaign-<id>/adapter.mjs` for an authorized scan. The live
+campaign remains blocked until the host verifies matching SonarQube
+evidence. It creates no draft and never uploads or commits the adapter.
+
+Use the same campaign ID after a branch analysis. Replace the last three
+arguments with the analyzed branch, full Git commit and Sonar Compute
+Engine task ID. Follow the [scan instructions](docs/integration.md#generated-adapter-quality)
+for credentials, branch support and artifact placement.
+
+    node src/omega.mjs checkout-live-01 --live --quality BRANCH FULL_SHA TASK_ID
+
+The host rechecks quality on every resume without asking Tirion again.
+A pass means ready for human review only. Use `--candidate` with `--sonar`
+for a separately committed checkout repair instead.
 
 Keep `.roll-it/campaign-<id>/` private and intact. Each source stage in
 `stages.sqlite` stores the module before verification. A separate
@@ -199,6 +211,20 @@ before starting a new ID. Never delete markers to retry. Keep the selected
 Build profile and model stable. Set `TIRION_BUILD_PROVIDER_PROFILE` and
 `TIRION_BUILD_BASE_MODEL` explicitly to pin overrides for recovery. The
 launcher does not inspect credentials or track changes inside saved profiles.
+
+## Morning report
+
+Open `.roll-it/campaign-<id>/morning.md` for the current status, next action,
+original completion times in IST, job reuse and failed checkout phases.
+`morning.json` contains the same evidence with UTC timestamps, full hashes
+and session IDs. These private summaries omit source code and fixture
+payloads. Keep the SQLite stores and session records for inspection.
+
+The coordinator replaces each summary as work progresses. Resuming
+retains the original start and completed jobs. A deliberate stop records
+an interrupted report. A hard kill can leave the last running snapshot.
+The elapsed time across restarts is not evidence of continuous operation.
+Offline completion demonstrates only the recovery drill.
 
 ## Verify a committed checkout adapter
 

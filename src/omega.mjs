@@ -1,3 +1,4 @@
+import {writeMorning} from './morning-store.mjs'
 import {tool} from './tools.mjs'
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,readFileSync} from 'node:fs'
@@ -7,9 +8,10 @@ import {checkoutCases} from './repair.mjs'
 import {runtimeDigest} from './isolate.mjs'
 import {omegaOptions} from './omega-options.mjs'
 import {candidateCampaign,pinCandidate} from './candidate-campaign.mjs'
+import {liveCampaign} from './generated-quality.mjs'
 import {branchEvidence} from './sonar.mjs'
 
-const {id,interrupt,interruptAfter,candidate,sonar,live}=omegaOptions(process.argv.slice(2))
+const {id,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
 const mode=live?'live':'offline'
 const token=process.env.SONAR_TOKEN
 delete process.env.SONAR_TOKEN
@@ -28,13 +30,14 @@ const invoke=(...args)=>execFileSync(launcher[0],[...launcher.slice(1),...args],
   {encoding:'utf8',timeout:live?450000:150000,maxBuffer:4*1024*1024,windowsHide:true,env})
 const version=invoke('--version').trim()
 const revision=execFileSync(tool('git'),['rev-parse','HEAD'],{encoding:'utf8'}).trim()
-const files=['src/omega.mjs','src/omega-options.mjs','src/tools.mjs','src/campaign.mjs','src/stages.mjs','src/offline-worker.mjs',
+const files=['src/omega.mjs','src/candidate-gate.mjs','src/omega-options.mjs','src/tools.mjs','src/campaign.mjs','src/stages.mjs','src/offline-worker.mjs',
   'src/repair.mjs','src/isolate.mjs','src/tirion.mjs','replay/run.mjs','package-lock.json']
-if(live) files.push('src/live-worker.mjs')
+if(live) files.push('src/live-worker.mjs','src/generated-quality.mjs','src/generated-source.mjs',
+  'src/sonar.mjs')
 if(candidate) files.push('src/candidate-worker.mjs','src/candidate-campaign.mjs','src/checkout.mjs',
   'src/git.mjs','src/snapshot.mjs','src/repair-scope.mjs','src/reproduce.mjs','src/discovery/impact.mjs',
   'src/discovery/discover.mjs','src/discovery/routeExtractor.mjs','replay/checkout-sample.mjs',
-  'src/candidate-gate.mjs','src/sonar.mjs')
+  'src/sonar.mjs')
 const pin=digest([id,revision,version,process.version,runtimeDigest(),files.map(f=>readFileSync(f,'utf8')),
   ...(live?[mode,...liveOverrides.map(key=>process.env[key])]:[])])
 // Omega filters child environments separately. Pass only profile selectors
@@ -64,7 +67,7 @@ function dispatch(task,input){
     try{failed=JSON.parse(error.stdout).result}catch{}
     if(interruptAfter && task.consumer==='checkout' && failed?.exitCode===73){
       console.error('Checkout interrupted after '+interruptAfter+' in '+failed.id)
-      process.exit(73)
+      throw interrupted
     }
     throw Error('Omega worker failed for '+task.consumer)
   }
@@ -76,13 +79,37 @@ function dispatch(task,input){
 function stop(stage){
   if(!interrupt)return
   console.error('Simulated interruption after '+stage)
-  process.exit(73)
+  throw interrupted
 }
-const options={path:join(dir,'state.sqlite'),pin,dispatch}
-const report=candidate
-  ?await candidateCampaign({...options,candidate:pinCandidate(candidate),
-      afterBehaviour:()=>stop('checkout verification, before host quality check'),
-      scan:sonar?identity=>branchEvidence(token,identity,sonar.branch,sonar.taskId):undefined})
-  :campaign({...options,mode,makeRows:checkoutCases,afterCreate:()=>stop('local draft creation, before receipt')})
-console.log(JSON.stringify({id,revision,version,...report},null,2))
-if(report.status==='blocked') process.exitCode=2
+async function runCampaign(options){
+  if(live) return await liveCampaign({...options,makeRows:checkoutCases,quality,
+    scan:(identity,q)=>branchEvidence(token,identity,q.branch,q.taskId),
+    afterBehaviour:()=>stop('checkout verification, before host quality check')})
+  if(candidate) return await candidateCampaign({...options,candidate:pinCandidate(candidate),
+    afterBehaviour:()=>stop('checkout verification, before host quality check'),
+    scan:sonar?identity=>branchEvidence(token,identity,sonar.branch,sonar.taskId):undefined})
+  return campaign({...options,mode,makeRows:checkoutCases,afterCreate:()=>stop('local draft creation, before receipt')})
+}
+const interrupted=new Error('Deliberate interruption')
+let progress
+function onProgress(state){
+  progress=state
+  writeMorning(dir,{id,revision,version,...state,status:'running'})
+}
+async function finish(){
+  let report
+  try{
+    report=await runCampaign({path:join(dir,'state.sqlite'),pin,dispatch,onProgress})
+  }catch(error){
+    const status=error===interrupted?'interrupted':'error'
+    if(progress)writeMorning(dir,{id,revision,version,...progress,status,ended:new Date().toISOString()})
+    if(error!==interrupted)throw error
+    process.exitCode=73
+    return
+  }
+  const result={id,revision,version,...report,ended:new Date().toISOString()}
+  writeMorning(dir,{...result,checkout:report.checkout??progress.checkout})
+  console.log(JSON.stringify(result,null,2))
+  if(report.status==='blocked')process.exitCode=2
+}
+await finish()

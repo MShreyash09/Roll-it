@@ -29,7 +29,7 @@ function completedCandidate(mode,jobs,checkout){
   return verifiedCandidate(jobs[2].attempts)
 }
 
-export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='offline'}){
+export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='offline',deferDraft=false,onProgress=()=>{}}){
   const db=new DatabaseSync(path)
   function transaction(fn){
     db.exec('BEGIN IMMEDIATE')
@@ -44,11 +44,13 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
   }
   try{
     db.exec(`PRAGMA synchronous=FULL;
+      CREATE TABLE IF NOT EXISTS timeline(id INTEGER PRIMARY KEY CHECK(id=1), started TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS inputs(id INTEGER PRIMARY KEY CHECK(id=1), pin TEXT, fixtures TEXT, hash TEXT);
       CREATE TABLE IF NOT EXISTS jobs(consumer TEXT PRIMARY KEY, input TEXT, output TEXT, hash TEXT, session TEXT, completed TEXT);
       CREATE TABLE IF NOT EXISTS drafts(consumer TEXT PRIMARY KEY, candidate TEXT, state TEXT);
       CREATE TABLE IF NOT EXISTS receipts(consumer TEXT PRIMARY KEY, candidate TEXT);`)
     const rows=transaction(()=>{
+      db.prepare('INSERT OR IGNORE INTO timeline VALUES(1,?)').run(new Date().toISOString())
       const saved=db.prepare('SELECT * FROM inputs').get()
       if(saved){
         if(saved.pin!==pin || digest(saved.fixtures)!==saved.hash) throw Error('Campaign inputs changed. Use a new campaign ID')
@@ -58,7 +60,9 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
       db.prepare('INSERT INTO inputs VALUES(1,?,?,?)').run(pin,fixtures,digest(fixtures))
       return JSON.parse(fixtures)
     })
+    const {started}=db.prepare('SELECT started FROM timeline').get()
     const jobs=[]
+    onProgress({started,mode,jobs})
     let checkout
     for(const consumer of consumers){
       const task={consumer}
@@ -83,12 +87,17 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
       const {output,...summary}=job
       const result=JSON.parse(output)
       if(consumer==='checkout') checkout=result.report
-      jobs.push({...summary,status:result.status,attempts:result.report?.attempts,stages:result.stages})
+      const decisions=Array.isArray(result.report)?result.report.map(({name,decision})=>({name,decision})):undefined
+      jobs.push({...summary,status:result.status,decisions,attempts:result.report?.attempts,stages:result.stages})
+      onProgress({started,mode,jobs,checkout})
     }
-    const report={pin,jobs,publish:false,mode,status:'blocked'}
+    const report={pin,jobs,started,publish:false,mode,status:'blocked'}
     if(mode==='live'||mode==='candidate')report.checkout=checkout
     const candidate=completedCandidate(mode,jobs,checkout)
     if(!candidate) return report
+    // The CLI verifies live source and fresh Sonar evidence outside the job
+    // transaction. Never create a draft on that path.
+    if(deferDraft)return {...report,verifiedSha256:candidate}
     // Simulate a separately committed remote side effect before our receipt.
     const created=transaction(()=>{
       const draft=db.prepare('SELECT * FROM drafts WHERE consumer=?').get('checkout')

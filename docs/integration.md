@@ -102,6 +102,52 @@ generation may use quota, send data externally or incur charges.
    `checkout.generator` is `tirion` and the final attempt has no failed phases.
    Keep the private checkpoint database for restart verification.
 
+### Generated adapter quality
+
+The trusted host reads an existing SonarQube Cloud **branch analysis**.
+It cannot initiate an upload. A passing main gate, a Vortex connection,
+a successful model request and local lint output cannot clear this check.
+Check [branch support for your plan](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans)
+before arranging the scan. A main-only plan leaves this workflow blocked.
+
+1. After isolated verification, expect exit 2 and a missing-analysis
+   message. Inspect `.roll-it/campaign-<id>/morning.md` and the corresponding
+   `adapter.mjs`. Treat the generated module as untrusted. Never execute
+   it on the host.
+2. For an approved scan, copy **only** the exported module to the root
+   of a separate clean checkout of the configured project as `adapter.mjs`.
+   Preserve exact bytes, including line endings. Use a dedicated non-main
+   branch. Review the file before committing it there. Do not include
+   the campaign directory or any credentials. Use the project's authorized
+   scanner to analyze that commit. The adapter must be included in sources.
+3. Record the exact branch name, 40-character commit SHA and Compute
+   Engine task ID from the scanner's report-task.txt file (ceTaskId).
+   A GitHub check ID is different. The host account needs access to
+   the task, branch analysis, analyzed source and quality gate.
+4. In PowerShell 7, restore the same runtime and Tirion profile overrides
+   used for generation. Run from the original Roll it working tree. Enter
+   the token only at the masked prompt.
+
+~~~powershell
+$id = Read-Host 'Original campaign ID'
+$branch = Read-Host 'Scanned candidate branch'
+$revision = Read-Host 'Full scanned commit SHA'
+$task = Read-Host 'Sonar Compute Engine task ID'
+try {
+    $env:SONAR_TOKEN = Read-Host 'Sonar token' -MaskInput
+    node src/omega.mjs $id --live --quality $branch $revision $task
+} finally {
+    Remove-Item Env:SONAR_TOKEN -ErrorAction SilentlyContinue
+}
+~~~
+
+The host verifies the saved stage chain and candidate bytes, then checks
+the latest analysis, project, revision, adapter hash, timestamp and gate.
+Pending, inaccessible, stale, changed or failed scans stay blocked. Reuse
+the same ID to refresh evidence. A different candidate requires its own
+analysis. The quality result is recorded in state.sqlite and the morning
+report. The gate never publishes a repair or triggers extra model requests.
+
 ## 4. Evidence for judging
 
 Review the [rules and FAQ](https://www.wemakedevs.org/hackathons/nightshift)
