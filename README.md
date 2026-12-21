@@ -64,7 +64,7 @@ Replace abc1234 with an approved commit. To save JSON in PowerShell use a traili
 
 Assume a single provider and direct relative fetch calls using await and response.json(). Results are candidate impacts. Cross-repository resolution, nested mounts, imported handlers, Axios, wrappers, dynamic dispatch and full data flow are incomplete or unsupported. Unsupported patterns can be missed entirely. Changed values and units require behavioural checks. Parse errors conservatively trigger review. The prototype reads each source blob separately and targets small repositories.
 
-See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. The synthetic checkout pilot supports Tirion. Omega dispatches offline verification jobs with local recovery. The public examples are not hidden benchmark results.
+See docs/PRD.md and docs/integration.md. Codex contributed the public evaluation code, replay, static discovery and Sonar reader. Tirion generated the live Omega checkout worker, CLI routing, repair prompt and core live tests. Codex coordinated the work, reviewed the generated changes and added integration checks. Omega uses offline controls by default. Use --live for synthetic checkout generation. The public examples are not hidden benchmark results.
 ## Reproduce observed differences
 
 Run node replay/reproduce-demo.mjs for both synthetic scenarios. A rename removes price. A unit change preserves the field but changes the value. Both violate the declared price expectation. A matching title says nothing about unobserved fields.
@@ -160,6 +160,46 @@ coordinator per campaign. A different Git HEAD, tracked workflow input,
 Node or Omega version, or isolated runtime requires a fresh campaign ID.
 Closed or conflicting simulated drafts block recovery.
 
+## Live Tirion checkout through Omega
+
+The default demo remains offline. With `--live`, Omega still runs invoice
+and notification as trusted replay controls. Only the checkout verifier can
+invoke Tirion. Follow [provider setup](docs/integration.md) and prepare the
+isolated runtime above first. Use a saved Build profile. A live run can use
+model quota and send synthetic source to your selected provider.
+
+    node src/omega.mjs checkout-live-01 --live
+
+For a restart drill, use a different fresh ID. The first command exits 73
+after committing the first generated module to SQLite. The next command
+reuses that source before running it in isolation. A third run reuses all
+three completed jobs.
+
+    node src/omega.mjs checkout-live-02 --live --interrupt-after source-1
+    node src/omega.mjs checkout-live-02 --live
+    node src/omega.mjs checkout-live-02 --live
+
+The original must pass baseline and rollback and fail upgrade. Tirion sees
+the adapter, versioned contract and failed phase names. It has no tools or
+test answers. Each candidate runs in Bubblewrap. The host checks the exact
+outputs. A first pass finishes verification. On failure Tirion gets one
+retry with the original and previous source. Unavailable generation blocks
+the job without substituting a reference. A rejected or blocked campaign
+exits 2. Inspect `checkout.baselineFailures`, `checkout.attempts`, the
+checkout job's stages and `publish: false`. Completion creates only a
+simulated local draft. Candidate Sonar verification is a separate workflow
+using `--candidate`. The two modes cannot be combined.
+
+Keep `.roll-it/campaign-<id>/` private and intact. Each source stage in
+`stages.sqlite` stores the module before verification. A separate
+`stages.sqlite.request-N` file reserves each request before generation.
+If a process dies after reservation but before committing a reply, recovery
+blocks that attempt to avoid charging twice. Inspect the provider history
+before starting a new ID. Never delete markers to retry. Keep the selected
+Build profile and model stable. Set `TIRION_BUILD_PROVIDER_PROFILE` and
+`TIRION_BUILD_BASE_MODEL` explicitly to pin overrides for recovery. The
+launcher does not inspect credentials or track changes inside saved profiles.
+
 ## Verify a committed checkout adapter
 
 From Roll it run `node replay/checkout-demo.mjs` with the isolated Linux
@@ -244,6 +284,7 @@ describes the invocation that originally completed that job.
 | Mode | Available checkpoints in execution order |
 |---|---|
 | Offline | baseline, source-1, verify-1, source-2, verify-2 |
+| Live checkout | baseline, source-1, verify-1, then source-2 and verify-2 only if needed |
 | Committed candidate | scope, baseline, candidate |
 
 For candidate mode append --interrupt-after baseline to the candidate

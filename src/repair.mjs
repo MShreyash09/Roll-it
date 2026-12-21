@@ -40,7 +40,8 @@ export function repair({run=isolated,request=generate,single=false,save,rows=che
   if(before.includes('baseline') || before.includes('rollback') || !before.includes('upgrade')) return report
   let source=original,feedback=before
   for(let n=1;n<=(single?1:2);n++){
-    source=stage('source-'+n,()=>request(source,feedback,n))
+    source=stage('source-'+n,()=>request(source,feedback,n,original))
+    if(source===null)return {...report,reason:'Generation failed or attempt already reserved'}
     save('attempt-'+n+'.mjs',source)
     const output=stage('verify-'+n,()=>run(source,inputs))
     feedback=failures(rows,output)

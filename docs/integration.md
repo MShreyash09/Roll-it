@@ -74,7 +74,7 @@ model request works.
 
 ## 3. Tirion when you choose to enable it
 
-Leave this section for later while Tirion is offline. A provider check or
+Offline Omega drills can skip this section. A provider check or
 generation may use quota, send data externally or incur charges.
 
 1. Run `tirion auth login --setup` in a fresh terminal. Choose a working
@@ -96,6 +96,11 @@ generation may use quota, send data externally or incur charges.
    and the saved candidate. A normal run without `--single` allows one
    retry that may send the first candidate back. This pilot is separate
    from Omega's offline checkout job.
+5. To run the [live Omega checkout](../README.md#live-tirion-checkout-through-omega),
+   use `node src/omega.mjs checkout-live-01 --live` with a fresh ID.
+   This can make up to two Tirion requests. Confirm `mode` is `live`,
+   `checkout.generator` is `tirion` and the final attempt has no failed phases.
+   Keep the private checkpoint database for restart verification.
 
 ## 4. Evidence for judging
 

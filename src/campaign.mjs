@@ -17,6 +17,18 @@ function verifiedCandidate(attempts){
   return attempts.at(-1).sha256
 }
 
+function liveEvidence(checkout){
+  const failures=checkout?.baselineFailures
+  return checkout?.generator==='tirion'&&checkout.status==='verified'&&checkout.publish===false&&
+    Array.isArray(failures)&&failures.includes('upgrade')&&!failures.includes('baseline')&&!failures.includes('rollback')
+}
+
+function completedCandidate(mode,jobs,checkout){
+  if(mode!=='offline' && (mode!=='live'||!liveEvidence(checkout)))return
+  if(jobs[0].status!=='passed'||jobs[1].status!=='passed'||jobs[2].status!=='verified')return
+  return verifiedCandidate(jobs[2].attempts)
+}
+
 export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='offline'}){
   const db=new DatabaseSync(path)
   function transaction(fn){
@@ -74,9 +86,8 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
       jobs.push({...summary,status:result.status,attempts:result.report?.attempts,stages:result.stages})
     }
     const report={pin,jobs,publish:false,mode,status:'blocked'}
-    if(mode==='candidate') return {...report,checkout}
-    if(jobs[0].status!=='passed'||jobs[1].status!=='passed'||jobs[2].status!=='verified') return report
-    const candidate=verifiedCandidate(jobs[2].attempts)
+    if(mode==='live'||mode==='candidate')report.checkout=checkout
+    const candidate=completedCandidate(mode,jobs,checkout)
     if(!candidate) return report
     // Simulate a separately committed remote side effect before our receipt.
     const created=transaction(()=>{

@@ -9,7 +9,8 @@ import {omegaOptions} from './omega-options.mjs'
 import {candidateCampaign,pinCandidate} from './candidate-campaign.mjs'
 import {branchEvidence} from './sonar.mjs'
 
-const {id,interrupt,interruptAfter,candidate,sonar}=omegaOptions(process.argv.slice(2))
+const {id,interrupt,interruptAfter,candidate,sonar,live}=omegaOptions(process.argv.slice(2))
+const mode=live?'live':'offline'
 const token=process.env.SONAR_TOKEN
 delete process.env.SONAR_TOKEN
 const dir=join('.roll-it','campaign-'+id)
@@ -18,22 +19,35 @@ const launcher=process.platform==='win32'
   ?[process.execPath,join(process.env.APPDATA,'npm/node_modules/@future-agi/omega/omega-launch.cjs')]
   :[tool('omega')]
 const env={}
+const liveOverrides=['TIRION_BUILD_PROVIDER_PROFILE','TIRION_BUILD_BASE_MODEL','ROLL_IT_TIRION_BIN']
 for(const key of ['PATH','PATHEXT','COMSPEC','SystemRoot','SystemDrive','WINDIR','APPDATA',
-  'LOCALAPPDATA','USERPROFILE','HOME','TEMP','TMP','LANG','USERNAME','ProgramFiles'])
+  'LOCALAPPDATA','USERPROFILE','HOME','TEMP','TMP','LANG','USERNAME','ProgramFiles',
+  ...(live?liveOverrides:[])])
   if(process.env[key]) env[key]=process.env[key]
 const invoke=(...args)=>execFileSync(launcher[0],[...launcher.slice(1),...args],
-  {encoding:'utf8',timeout:150000,maxBuffer:4*1024*1024,windowsHide:true,env})
+  {encoding:'utf8',timeout:live?450000:150000,maxBuffer:4*1024*1024,windowsHide:true,env})
 const version=invoke('--version').trim()
 const revision=execFileSync(tool('git'),['rev-parse','HEAD'],{encoding:'utf8'}).trim()
 const files=['src/omega.mjs','src/omega-options.mjs','src/tools.mjs','src/campaign.mjs','src/stages.mjs','src/offline-worker.mjs',
   'src/repair.mjs','src/isolate.mjs','src/tirion.mjs','replay/run.mjs','package-lock.json']
+if(live) files.push('src/live-worker.mjs')
 if(candidate) files.push('src/candidate-worker.mjs','src/candidate-campaign.mjs','src/checkout.mjs',
   'src/git.mjs','src/snapshot.mjs','src/repair-scope.mjs','src/reproduce.mjs','src/discovery/impact.mjs',
   'src/discovery/discover.mjs','src/discovery/routeExtractor.mjs','replay/checkout-sample.mjs',
   'src/candidate-gate.mjs','src/sonar.mjs')
-const pin=digest([id,revision,version,process.version,runtimeDigest(),files.map(f=>readFileSync(f,'utf8'))])
+const pin=digest([id,revision,version,process.version,runtimeDigest(),files.map(f=>readFileSync(f,'utf8')),
+  ...(live?[mode,...liveOverrides.map(key=>process.env[key])]:[])])
+// Omega filters child environments separately. Pass only profile selectors
+// and installation paths to checkout, never raw API keys or the Sonar token.
+const liveKeys=[
+  ...liveOverrides,'APPDATA','LOCALAPPDATA','ProgramFiles','COMSPEC','PATHEXT'
+]
+const liveArgs=['--timeout-ms','420000',...liveKeys.filter(key=>env[key]).flatMap(key=>['--pass-env',key])]
 function dispatch(task,input){
-  const worker=task.candidate?'src/candidate-worker.mjs':'src/offline-worker.mjs'
+  const liveCheckout=live&&task.consumer==='checkout'
+  let worker='src/offline-worker.mjs'
+  if(task.candidate)worker='src/candidate-worker.mjs'
+  if(liveCheckout)worker='src/live-worker.mjs'
   const payload=task.consumer==='checkout'
     ?{...task,checkpoint:{path:resolve(dir,'stages.sqlite'),input,interruptAfter}}
     :task
@@ -41,6 +55,7 @@ function dispatch(task,input){
   try{
     response=JSON.parse(invoke('subagent','run','--command',process.execPath,
       '--arg',worker,'--task',JSON.stringify(payload),
+      ...(liveCheckout?liveArgs:[]),
       '--store',join(dir,'sessions.json'),'--json'))
   }catch(error){
     // Omega exits 1 when its worker is interrupted. Only propagate our
@@ -68,6 +83,6 @@ const report=candidate
   ?await candidateCampaign({...options,candidate:pinCandidate(candidate),
       afterBehaviour:()=>stop('checkout verification, before host quality check'),
       scan:sonar?identity=>branchEvidence(token,identity,sonar.branch,sonar.taskId):undefined})
-  :campaign({...options,makeRows:checkoutCases,afterCreate:()=>stop('local draft creation, before receipt')})
+  :campaign({...options,mode,makeRows:checkoutCases,afterCreate:()=>stop('local draft creation, before receipt')})
 console.log(JSON.stringify({id,revision,version,...report},null,2))
 if(report.status==='blocked') process.exitCode=2
