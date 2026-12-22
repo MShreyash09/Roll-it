@@ -1,3 +1,5 @@
+import { deviceRequest, session, snapshotBody } from './device-api.mjs'
+import { assets } from './pwa-assets.mjs'
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { monitorShell, scriptHash } from './monitor-shell.mjs'
@@ -9,7 +11,7 @@ const securityHeaders = {
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
-  'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  'Content-Security-Policy': `default-src 'none'; worker-src 'self'; manifest-src 'self'; img-src 'self'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
 };
 
 function single(headers, name) {
@@ -63,13 +65,32 @@ function post(req, send, write, actor) {
   }
 }
 
-export function createMonitor({ token, read, operator, write, tailnet }) {
+export function createMonitor({ token, read, operator, write, tailnet, sessions, push }) {
   if (typeof token !== 'string' || !token) throw new TypeError('Token is required');
   const expected = sha256(`Bearer ${token}`);
 
   if (operator && operator === token) throw Error('Separate operator credential required')
   if (tailnet && (!tailnet.login || !tailnet.host)) throw Error('Missing identity')
+  if (sessions && !tailnet) throw Error('Pairing requires private HTTPS')
   const editor = operator && sha256('Bearer ' + operator)
+
+  function authenticate(req) {
+    const device = session(req, sessions)
+    const authorizedEditor = authorized(req, editor)
+    const viewer = authorized(req, expected)
+    const canWrite = authorizedEditor || Boolean(editor && device?.role === 'operator')
+    return { device, authorizedEditor, viewer, canWrite }
+  }
+
+  function handlePost(req, res, send, { device, authorizedEditor, viewer, canWrite }) {
+    if (!req.url.startsWith('/control/')) {
+      const role = authorizedEditor ? 'operator' : viewer && 'viewer'
+      void deviceRequest(req, res, send, role, sessions, push)
+      return
+    }
+    if (!canWrite || (device && req.headers['x-device'] !== device.id)) return send(403)
+    return post(req, send, write, tailnet?.login ?? 'Local operator')
+  }
 
   const server = createServer((req, res) => {
     const send = (status, body = '', type = 'text/plain') => {
@@ -81,18 +102,19 @@ export function createMonitor({ token, read, operator, write, tailnet }) {
     };
 
     if (!allowedOrigin(server, req, tailnet)) return send(403)
-    const canWrite = authorized(req, editor)
-    if (req.method === 'POST') {
-      if (!canWrite) return send(403)
-      return post(req, send, write, tailnet?.login ?? 'Local operator')
-    }
+    const asset = assets.get(req.url)
+    if (asset && req.method === 'GET') return send(200, asset.body, asset.type)
+    let access
+    try { access = authenticate(req) } catch { return send(503) }
+    if (req.method === 'POST') return handlePost(req, res, send, access)
     if (req.method !== 'GET') return send(405)
     if (req.url === '/') return send(200, monitorShell, 'text/html')
     if (req.url !== '/snapshot') return send(404)
-    if (!canWrite && !authorized(req, expected)) return send(401)
+    const { canWrite, viewer, device } = access
+    if (!canWrite && !viewer && !device) return send(401)
     let body;
     try {
-      body = JSON.stringify(read(canWrite));
+      body = snapshotBody(read, canWrite, device, Boolean(sessions), push)
     } catch {
       return send(503, 'Service unavailable');
     }

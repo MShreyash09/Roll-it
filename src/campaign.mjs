@@ -24,12 +24,26 @@ function liveEvidence(checkout){
 }
 
 function completedCandidate(mode,jobs,checkout){
+  if(mode==='live' && jobs.length===1 && jobs[0].consumer==='github-branch'){
+    if(liveEvidence(checkout) && jobs[0].status==='verified') return verifiedCandidate(jobs[0].attempts)
+    return
+  }
   if(mode!=='offline' && (mode!=='live'||!liveEvidence(checkout)))return
   if(jobs[0].status!=='passed'||jobs[1].status!=='passed'||jobs[2].status!=='verified')return
   return verifiedCandidate(jobs[2].attempts)
 }
 
-export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='offline',deferDraft=false,onProgress=()=>{}}){
+function isAdapter(consumer){
+  return consumer==='github-branch'||consumer==='checkout'
+}
+
+function campaignConsumers(github,mode,deferDraft){
+  if(github && (mode!=='live'||!deferDraft))throw Error('GitHub requires live verification')
+  return github ? ['github-branch'] : consumers
+}
+
+export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='offline',deferDraft=false,github=false,onProgress=()=>{}}){
+  const selected = campaignConsumers(github,mode,deferDraft)
   const db=new DatabaseSync(path)
   function transaction(fn){
     db.exec('BEGIN IMMEDIATE')
@@ -64,9 +78,9 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
     const jobs=[]
     onProgress({started,mode,jobs})
     let checkout
-    for(const consumer of consumers){
+    for(const consumer of selected){
       const task={consumer}
-      if(consumer==='checkout'){
+      if(isAdapter(consumer)){
         if(mode==='candidate') task.candidate=rows
         else task.rows=rows
       }
@@ -86,7 +100,7 @@ export function campaign({path,pin,makeRows,dispatch,afterCreate=()=>{},mode='of
       })
       const {output,...summary}=job
       const result=JSON.parse(output)
-      if(consumer==='checkout') checkout=result.report
+      if(isAdapter(consumer)) checkout=result.report
       const decisions=Array.isArray(result.report)?result.report.map(({name,decision})=>({name,decision})):undefined
       jobs.push({...summary,status:result.status,decisions,attempts:result.report?.attempts,stages:result.stages})
       onProgress({started,mode,jobs,checkout})

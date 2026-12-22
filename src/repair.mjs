@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {isolated,runtimeDigest} from './isolate.mjs'
 import {generate} from './tirion.mjs'
 
-const original='export function adapt({v,body}) { return {decision:"accept",value:{id:body.customer_id,city:body.billing_city}} }'
+const checkoutOriginal='export function adapt({v,body}) { return {decision:"accept",value:{id:body.customer_id,city:body.billing_city}} }'
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const review={decision:'review'}
 export function checkoutCases(){
@@ -29,9 +29,9 @@ function failures(rows,output){
   return [...new Set(rows.filter((r,i)=>!isDeepStrictEqual(output[i],r.expected)).map(r=>r.phase))]
 }
 
-export function repair({run=isolated,request=generate,single=false,save,rows=checkoutCases(),stage=(name,compute)=>compute()}){
+export function repair({original=checkoutOriginal,consumer='checkout',run=isolated,request=generate,single=false,save,rows=checkoutCases(),stage=(name,compute)=>compute()}){
   const inputs=rows.map(r=>r.input)
-  const report={consumer:'checkout',publish:false,checks:rows.length,attempts:[],
+  const report={consumer,publish:false,checks:rows.length,attempts:[],
     inputDigest:digest(JSON.stringify(rows)),status:'blocked'}
   save('cases.json',JSON.stringify(rows))
   save('original.mjs',original)

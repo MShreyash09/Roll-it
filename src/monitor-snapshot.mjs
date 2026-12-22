@@ -35,7 +35,7 @@ export function snapshot(dir, now = Date.now(), controls) {
     throw Error('Expected a saved Omega report')
   const report = projectMorning(saved)
   const runner = runnerState(dir, saved, now)
-  const checkpoints = report.jobs.some(job => job.consumer === 'checkout') ? [] : readCheckpoints(dir)
+  const checkpoints = report.jobs.some(job => job.consumer === (report.migration ? 'github-branch' : 'checkout')) ? [] : readCheckpoints(dir)
   if (controls && runner === 'online' && controls.runnerId === saved.runnerId &&
       !['ended', 'running'].includes(controls.state)) report.status = controls.state
   const timeline = executionTimeline(report, checkpoints, runner)

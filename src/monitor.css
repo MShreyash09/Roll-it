@@ -63,3 +63,8 @@ progress { accent-color: #247663; height: 10px; }
 #controls summary { cursor: pointer; font-size: .875rem; font-weight: 600; padding-block: 10px; }
 #controls ul { padding-left: 1em; line-height: 1.9; }
 @media print { #controls { display: none; } }
+#device, #pair { width: min(1080px, 100% - 2 * var(--gutter)); margin: 0 auto 32px; overflow-wrap: anywhere; }
+:is(#device,#pair) p { font-size: .9rem; color: var(--muted); }
+:is(#device,#pair) button { margin: 12px 8px 4px 0; background: var(--teal); color: white; }
+#device button:last-of-type { background: #fae6df; color: #802905; }
+@media print { #device, #pair { display: none; } }

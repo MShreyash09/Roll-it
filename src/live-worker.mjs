@@ -1,14 +1,17 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {repair} from './repair.mjs'
 import {withStages} from './stages.mjs'
+import {branchOriginal,generateBranch} from './branch-repair.mjs'
 import {generate} from './tirion.mjs'
 
-export function verifyLive({consumer,rows,checkpoint},{request=generate,run}={}){
-  if(consumer!=='checkout') throw Error('Expected checkout consumer')
+export function verifyLive({consumer,rows,checkpoint},{request,run}={}){
+  const github=consumer==='github-branch'
+  request ??= github ? generateBranch : generate
+  if(!github && consumer!=='checkout') throw Error('Expected checkout consumer')
   if(!Array.isArray(rows)||!checkpoint) throw Error('Missing checkout rows or checkpoint')
   return withStages(checkpoint,stage=>{
     // The source stage commits the generated module before any verification.
-    const report=repair({rows,run,stage,save(){},
+    const report=repair({consumer,original:github?branchOriginal:undefined,rows,run,stage,save(){},
       request(source,feedback,n,original){
         try{
           // A crash may lose the response after billing. An unpaired marker

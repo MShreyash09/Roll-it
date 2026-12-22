@@ -46,6 +46,8 @@ export function projectMorning(report) {
     morning.resumes = rows(report.resumes.slice(-32), row =>
       utc(pick(row, 'status'), row, 'ended', 'resumed'))
   }
+  if (report?.migration) morning.migration = pick(report.migration,
+    'repo beforeVersion afterVersion branch endpoint sha256 realChecks guardChecks')
   morning.publish = false
   morning.jobs = rows(report?.jobs, job => ({
     ...utc(pick(job, 'consumer input hash completed session reused status'), job, 'completed'),

@@ -1,5 +1,5 @@
 import {candidateBranch} from './candidate-gate.mjs'
-const usage='Usage: node src/omega.mjs CAMPAIGN_ID [--controlled] [--interrupt | --interrupt-after STAGE] [--live [--quality BRANCH REVISION TASK_ID | --quality-pr PR_NUMBER FULL_HEAD_SHA] | --candidate REPO FULL_SHA FIXTURES [--sonar BRANCH TASK_ID]]'
+const usage='Usage: node src/omega.mjs CAMPAIGN_ID [--controlled] [--github] [--interrupt | --interrupt-after STAGE] [--live [--quality BRANCH REVISION TASK_ID | --quality-pr PR_NUMBER FULL_HEAD_SHA] | --candidate REPO FULL_SHA FIXTURES [--sonar BRANCH TASK_ID]]'
 
 function readCandidate(value){
   const candidate={repo:value(),revision:value(),fixtures:value()}
@@ -25,7 +25,11 @@ export function omegaOptions(argv){
   const id=argv[0]
   if(typeof id!=='string'||!/^[a-z0-9_-]{1,48}$/.test(id)) throw Error(usage)
   const controlled = argv[1] === '--controlled'
-  const options = flags(id, argv.slice(controlled ? 2 : 1).reverse())
+  const index = controlled ? 2 : 1
+  const github = argv[index] === '--github'
+  const options = flags(id, argv.slice(index + Number(github)).reverse())
+  if (github && !options.live) throw Error(usage)
+  if (github) options.github = true
   if (controlled) options.controlled = true
   return options
 }

@@ -1,3 +1,152 @@
+function devicePanel(onForget) {
+  const panel = document.querySelector("#device");
+
+  function element(tag, text) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  }
+
+  const details = element("p", "");
+  const guidance = element("p", "");
+  const status = element("p", "");
+  status.setAttribute("role", "status");
+
+  function button(text) {
+    const node = element("button", text);
+    node.type = "button";
+    return node;
+  }
+
+  const enable = button("Enable notifications");
+  const disable = button("Disable notifications");
+  const forget = button("Forget device");
+  panel.replaceChildren(
+    element("h2", "Paired device"), details, guidance, enable, disable, forget, status
+  );
+  panel.hidden = true;
+
+  let device = null;
+  let previous = null;
+  let busy = false;
+
+  function render() {
+    panel.hidden = !device;
+    if (!device) return;
+
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const needsHomeScreen = ios && !navigator.standalone &&
+      !matchMedia("(display-mode: standalone)").matches;
+    const supported = isSecureContext && "serviceWorker" in navigator &&
+      "PushManager" in window && "Notification" in window;
+    const denied = supported && Notification.permission === "denied";
+
+    details.textContent = `${device.role} · ${device.id.slice(0,8)} · Expires ${new Date(device.expires).toLocaleString()}`;
+    guidance.textContent = ""
+    if (needsHomeScreen) guidance.textContent = "On iOS use Share → Add to Home Screen, then open the installed app."
+    else if (!supported) guidance.textContent = "Notifications unavailable in this browser."
+    else if (denied) guidance.textContent = "Allow notifications in browser settings to enable alerts."
+    else if (!device.publicKey) guidance.textContent = "Set ROLL_IT_PUSH_CONTACT on the host to enable notifications."
+
+    enable.hidden = !supported || needsHomeScreen || Boolean(device.subscribed);
+    enable.disabled = busy || denied || !device.publicKey;
+    disable.hidden = !device.subscribed;
+    disable.disabled = forget.disabled = busy;
+  }
+
+  async function post(path, body) {
+    const headers = { "X-Roll": "1", "X-Device": device.id };
+    const options = { method: "POST", mode: "same-origin", redirect: "error", headers };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+  }
+
+  async function run(action, failure) {
+    if (!device || busy) return;
+    const current = device;
+    const isCurrent = () => device?.id === current.id;
+    busy = true;
+    status.textContent = "";
+    render();
+    try {
+      await action(current, isCurrent);
+    } catch {
+      if (isCurrent()) status.textContent = failure;
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  enable.onclick = () => run(async (current, isCurrent) => {
+    const base64 = current.publicKey.replace(/-/g, "+").replace(/_/g, "/");
+    const key = Uint8Array.from(atob(base64), char => char.charCodeAt(0));
+    // Call before any await that could consume the click's user activation.
+    const permission = Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+    if (!isCurrent()) return;
+    if (permission !== "granted") {
+      status.textContent = permission === "denied"
+        ? "Notification permission was denied."
+        : "Notification permission was not granted.";
+      return;
+    }
+
+    await navigator.serviceWorker.register("/sw.js");
+    const registration = await navigator.serviceWorker.ready;
+    if (!isCurrent()) return;
+    const old = await registration.pushManager.getSubscription()
+    if (old && old.options.applicationServerKey) {
+      const prior = new Uint8Array(old.options.applicationServerKey)
+      if (prior.length !== key.length || prior.some((byte, i) => byte !== key[i])) await old.unsubscribe()
+    }
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key
+    });
+    if (!isCurrent()) return;
+    await post("/subscribe", subscription.toJSON());
+    if (isCurrent()) {
+      device.subscribed = true;
+      status.textContent = "Notifications enabled.";
+    }
+  }, "Could not enable notifications. Please try again.");
+
+  disable.onclick = () => run(async (_current, isCurrent) => {
+    await post("/unsubscribe");
+    if (!isCurrent()) return;
+    const registration = await navigator.serviceWorker?.getRegistration("/");
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (isCurrent() && subscription) await subscription.unsubscribe();
+    if (isCurrent()) {
+      device.subscribed = false;
+      status.textContent = "Notifications disabled.";
+    }
+  }, "Could not finish disabling notifications. Please try again.");
+
+  forget.onclick = () => run(async (_current, isCurrent) => {
+    await post("/forget");
+    if (isCurrent()) await onForget();
+  }, "Could not finish forgetting this device. Please try again.");
+
+  return function update(snapshot) {
+    const next = snapshot && JSON.stringify([
+      snapshot.role, snapshot.expires, snapshot.id, snapshot.publicKey, snapshot.subscribed
+    ]);
+    if (next === previous) return;
+    previous = next;
+    if (snapshot?.id !== device?.id) status.textContent = "";
+    device = snapshot ? { ...snapshot } : null;
+    render();
+  };
+}
+
 function controlPanel(getToken, refresh) {
   const panel = document.getElementById('controls');
   const names = new Map([['pause', 'Pause'], ['resume', 'Resume'], ['stop', 'Stop'], ['retry', 'Retry']]);
@@ -47,7 +196,7 @@ function controlPanel(getToken, refresh) {
       const response = await fetch('/control/' + action, {
         method: 'POST',
         headers: {
-          Authorization: 'Bearer ' + getToken(),
+          ...getToken(),
           'X-Runner': id,
           'X-Version': String(version)
         },
@@ -102,7 +251,7 @@ function controlPanel(getToken, refresh) {
   }
 
 
-  const valid = value => /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(value || "");
+  const valid = value => /^(?:[A-Za-z0-9_-]{24}|[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048])$/.test(value || "");
   let token = valid(fragment) ? fragment : "";
   function init() {
     const $ = id => document.getElementById(id);
@@ -117,7 +266,33 @@ function controlPanel(getToken, refresh) {
       document.body.classList.toggle("stale", stale);
     }
 
-    const updateControls = controlPanel(() => token, poll);
+    let deviceId
+    const credentials = () => {
+      if (token) return {Authorization: 'Bearer ' + token}
+      return deviceId ? {'X-Device':deviceId} : {}
+    }
+    const updateControls = controlPanel(credentials, poll)
+    const updateDevice = devicePanel(() => signIn('Device forgotten'))
+    if ('serviceWorker' in navigator && isSecureContext) {
+      navigator.serviceWorker.register('/sw.js').catch(() => status('App installation unavailable'))
+    }
+    $('remember').onclick = async () => {
+      if (!token || busy) return
+      $('remember').disabled = true
+      try {
+        const response = await fetch('/pair', {
+          method:'POST', headers:{...credentials(), 'X-Roll':'1'}, redirect:'error'
+        })
+        if (!response.ok) throw Error('Pairing declined')
+        token = ''
+        $('pair').hidden = true
+        await poll()
+      } catch {
+        $('pair-status').textContent = 'Could not pair. Check your connection and try again.'
+      } finally {
+        $('remember').disabled = false
+      }
+    }
     function disconnected() {
       updateControls(null);
       const hasSnapshot = lastHtml !== undefined;
@@ -126,6 +301,11 @@ function controlPanel(getToken, refresh) {
 
     function signIn(message) {
       updateControls(null);
+      updateDevice(null)
+      $('pair').hidden = true
+      deviceId = undefined
+      report.replaceChildren()
+      lastHtml = undefined
       clearInterval(timer);
       token = "";
 
@@ -157,20 +337,23 @@ function controlPanel(getToken, refresh) {
     }
 
     async function poll() {
-      if (!token || busy) return;
+      if (busy) return;
       busy = true;
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
       try {
         const response = await fetch("/snapshot", {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: credentials(),
           cache: "no-store", redirect: "error", signal: controller.signal
         });
         if (response.status === 401) return signIn("Sign in required");
         if (response.status !== 200) return disconnected();
-        const { html, observedAt, controls } = await response.json();
+        const { html, observedAt, controls, device, pairable } = await response.json();
         const time = typeof observedAt === "string" ? Date.parse(observedAt) : Number.NaN;
         if (typeof html !== "string" || !Number.isFinite(time)) return disconnected();
+        deviceId = device?.id
+        updateDevice(device)
+        $('pair').hidden = !(pairable && token)
         render(html);
         updateControls(controls);
         updated.textContent = new Date(time).toLocaleTimeString();
@@ -186,13 +369,14 @@ function controlPanel(getToken, refresh) {
     function start() {
       form.hidden = true;
       disconnected();
+      clearInterval(timer)
       timer = setInterval(() => { if (!document.hidden) void poll(); }, 2000);
       void poll();
     }
 
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const value = input.value.trim();
+      const value = input.value.trim().split("#").at(-1);
       input.value = "";
       if (token) return;
       if (!valid(value)) return signIn("Enter a valid token");
@@ -205,8 +389,7 @@ function controlPanel(getToken, refresh) {
       void poll();
     });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) void poll(); });
-    if (token) start();
-    else signIn("Sign in required");
+    start();
   }
 
   if (document.readyState === "loading") {

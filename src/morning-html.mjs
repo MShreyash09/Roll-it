@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { nextAction } from './morning.mjs'
+import { migrationFields, nextAction } from './morning.mjs'
 import { landscape, icon } from './morning-art.mjs'
 
 const missing = 'Not recorded'
@@ -57,7 +57,7 @@ function reuse(value) {
 }
 
 function jobCaption(job) {
-  const decisions = [...new Set(job.decisions.map(item => item.decision).filter(Boolean))]
+  const decisions = [...new Set((job.decisions ?? []).map(item => item.decision).filter(Boolean))]
   return [reuse(job.reused), ...decisions].map(value => text(value)).join(' · ')
 }
 
@@ -88,16 +88,17 @@ function consumer(job) {
   </details>`
 }
 
-function checkoutPanel(checkout, job) {
+function checkoutPanel(checkout, job, label) {
   if (!checkout && !job) return `<section class="panel">
-    <h2>${icon('shield')}Checkout verification</h2>
-    <p>No checkout outcome recorded yet.</p>
+    <h2>${icon('shield')}${label} verification</h2>
+    <p>No ${label === 'Checkout' ? 'checkout' : label} outcome recorded yet.</p>
   </section>`
+  const heading = label === 'Checkout' ? 'checkout-heading' : 'github-heading'
   const { quality, candidate } = checkout ?? {}
-  return `<section class="panel" aria-labelledby="checkout-heading">
-    <h2 id="checkout-heading">${icon('shield')}Checkout verification</h2>
+  return `<section class="panel" aria-labelledby="${heading}">
+    <h2 id="${heading}">${icon('shield')}${label} verification</h2>
     <dl>
-      ${row('Checkout status', badge(checkout?.status))}
+      ${row(label + ' status', badge(checkout?.status))}
       ${field('Generator', capitalize(checkout?.generator))}
       ${row('Behaviour', badge(checkout?.behaviour))}
       ${field('Checks', checkout?.checks)}
@@ -108,7 +109,7 @@ function checkoutPanel(checkout, job) {
       <summary><strong>Review evidence</strong>${icon('arrow')}</summary>
       <dl>
         ${row('Baseline failures', failures(checkout?.baselineFailures))}
-        ${field('Checkout reason', checkout?.reason)}
+        ${field(label + ' reason', checkout?.reason)}
         ${field('Candidate revision', candidate?.revision)}
         ${field('Candidate SHA-256', candidate?.sha256)}
         ${field('Quality reason', quality?.reason)}
@@ -142,7 +143,7 @@ function briefing(report) {
   const quality = checkout?.quality
   if (status === 'ready for human review' && checkout?.behaviour === 'passed' &&
       quality?.status === 'passed' && checkout.checks > 0) {
-    return `Checkout passed ${checkout.checks} isolated checks and the SonarQube gate. Review the repair before approval.`
+    return `${report.migration ? 'GitHub branch verification' : 'Checkout'} passed ${checkout.checks} isolated checks and the SonarQube gate. Review the repair before approval.`
   }
   const action = nextAction(status, mode, quality?.reason).replaceAll('`', '')
   const issue = quality?.reason || reason
@@ -157,8 +158,10 @@ function modeLabel(mode) {
 }
 
 export function renderReport(report, timeline = '') {
-  const { id, mode, version, revision, status, reason, started, ended, publish, jobs, checkout } = report ?? {}
-  const checkoutJob = Array.isArray(jobs) ? jobs.find(job => job?.consumer === 'checkout') : undefined
+  const { id, mode, version, revision, status, reason, started, ended, publish, jobs, checkout, migration } = report ?? {}
+  const target = migration ? 'github-branch' : 'checkout'
+  const checkoutJob = jobs?.find(job => job?.consumer === target)
+  const title = timeline ? 'Campaign monitor' : 'Morning report'
 
 
   return `<header class="brand">
@@ -170,7 +173,7 @@ export function renderReport(report, timeline = '') {
       <div aria-hidden="true">${landscape}</div>
       <div class="hero-copy">
         <small class="eyebrow">Omega &nbsp; / &nbsp; ${text(modeLabel(mode))}</small>
-        <h1 id="report-heading">${timeline ? 'Campaign monitor' : 'Morning report'}</h1>
+        <h1 id="report-heading">${migration ? 'GitHub branch migration' : title}</h1>
         <div class="status"><span class="dot" aria-hidden="true"></span>${text(timeline && status === 'running' ? 'Last recorded · Running' : capitalize(status))}</div>
         <p>${text(briefing(report))}</p>
       </div>
@@ -178,10 +181,12 @@ export function renderReport(report, timeline = '') {
     ${timeline}
     <div class="grid">
       <section class="panel" aria-labelledby="consumers-heading">
+        ${migration ? `<h2>${icon('box')}GitHub API</h2>
+          <dl>${migrationFields(migration).map(([name, value]) => field(name, value)).join('')}</dl>` : ''}
         <h2 id="consumers-heading">${icon('box')}Consumers <small>${count(jobs)}${jobs.length === 1 ? ' job' : ' jobs'}</small></h2>
         ${list(jobs, job => consumer(job ?? {}), 'No consumer jobs recorded')}
       </section>
-      ${checkoutPanel(checkout, checkoutJob)}
+      ${checkoutPanel(checkout, checkoutJob, migration ? 'GitHub branch' : 'Checkout')}
     </div>
     <details class="run" data-key="run">
       <summary>${icon('activity')}Run details${icon('chevron')}</summary>
@@ -196,7 +201,7 @@ export function renderReport(report, timeline = '') {
       </dl>
     </details>
   </main>
-  <footer><small>Publication disabled · Synthetic fixtures do not establish production behaviour.</small></footer>`
+  <footer><small>Publication disabled · ${migration ? 'Verification covers the captured GitHub response projections and guard cases only.' : 'Synthetic fixtures do not establish production behaviour.'}</small></footer>`
 }
 
 export const styles = readFileSync(new URL('./morning.css', import.meta.url), 'utf8')
@@ -208,7 +213,7 @@ export function morningHTML(report) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Roll it · Morning report · ${text(report.id)}</title>
+<title>Roll it · ${report.migration ? 'GitHub branch migration' : 'Morning report'} · ${text(report.id)}</title>
 <style>${styles}</style>
 </head>
 <body>${renderReport(report)}</body>

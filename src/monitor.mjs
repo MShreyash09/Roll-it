@@ -1,3 +1,6 @@
+import { devices } from './devices.mjs'
+import { createPush } from './monitor-push.mjs'
+import { watchReports } from './notify.mjs'
 import { randomBytes } from 'node:crypto'
 import { reportDirectory } from './report-directory.mjs'
 import { createMonitor } from './monitor-http.mjs'
@@ -11,9 +14,19 @@ const directory = () => reportDirectory(path)
 directory()
 const key = () => randomBytes(32).toString('base64url')
 const token = key()
-const operator = flags.includes('--control') ? key() : undefined
+const demo = process.env.ROLL_IT_PHONE_DEMO_TOKEN
+delete process.env.ROLL_IT_PHONE_DEMO_TOKEN
+if (demo && (!flags.includes('--tailnet') || !/^\.roll-it\/campaign-phone-\d{13}$/.test(path) ||
+    !/^[A-Za-z0-9_-]{24}$/.test(demo))) throw Error('Invalid private phone demo configuration')
+const operator = flags.includes('--control') ? (demo || key()) : undefined
 const tailnet = flags.includes('--tailnet') ? privateOrigin() : undefined
+const sessions = tailnet && devices(directory())
+const contact = process.env.ROLL_IT_PUSH_CONTACT
+if (contact && !contact.startsWith('mailto:')) throw Error('Use a mailto: contact for Web Push')
+const push = sessions && contact ? createPush(directory(), contact) : undefined
+if (push) watchReports(directory(), sessions, push)
 const server = createMonitor({
+  sessions, push,
   token, operator, tailnet,
   read(canWrite) {
     const dir = directory()

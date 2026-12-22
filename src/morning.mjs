@@ -26,7 +26,20 @@ export function nextAction(status, mode, reason = '') {
   return 'Review the recorded outcomes before proceeding.'
 }
 
-function consumers(jobs) {
+export function migrationFields(migration) {
+  return [
+    ['Repository', migration.repo],
+    ['API versions', [migration.beforeVersion, migration.afterVersion].map(v => v ?? 'unknown').join(' → ')],
+    ['Field change', 'master_branch → default_branch'],
+    ['Default branch', migration.branch],
+    ['Endpoint', migration.endpoint],
+    ['Checks on projections of real GitHub HTTP responses', migration.realChecks],
+    ['Guard checks', migration.guardChecks],
+    ['Evidence SHA-256', migration.sha256],
+  ]
+}
+
+function consumers(jobs, label) {
   if (!jobs.length) return ['No consumer outcomes recorded.']
   const lines = ['| Consumer | Outcome | This run | Original completion | Evidence |',
     '| --- | --- | --- | --- | --- |']
@@ -37,7 +50,7 @@ function consumers(jobs) {
     lines.push(`| ${code(job.consumer)} | ${outcome} | ${job.reused ? 'reused' : 'new'} | ${time(job.completed)} | ${code(hash)} |`)
   }
   const stages = jobs.filter(job => !job.reused).flatMap(job => job.stages ?? []).filter(stage => stage.reused)
-  if (stages.length) lines.push('', `Reused checkout stages · ${phases(stages.map(stage => stage.name))}`)
+  if (stages.length) lines.push('', `Reused ${label} stages · ${phases(stages.map(stage => stage.name))}`)
   return lines
 }
 
@@ -51,7 +64,7 @@ function appendQuality(lines, quality, mode) {
   }
 }
 
-function appendCheckout(lines, checkout, checkoutJob, quality, mode) {
+function appendCheckout(lines, checkout, checkoutJob, quality, mode, label) {
   if (checkout || checkoutJob) {
     const checks = checkout?.patched?.length ?? checkout?.checks
     if (checkout?.reason && checkout.reason !== quality?.reason) lines.push(text(checkout.reason), '')
@@ -65,27 +78,32 @@ function appendCheckout(lines, checkout, checkoutJob, quality, mode) {
     if (candidate?.revision) lines.push(`- Candidate revision: ${code(candidate.revision)}`)
     if (candidate?.sha256) lines.push(`- Candidate SHA-256: ${code(candidate.sha256)}`)
   } else {
-    lines.push('No checkout outcome recorded.')
+    lines.push(`No ${label} outcome recorded.`)
   }
 }
 
 export function morningMarkdown(report) {
-  const { status, mode, checkout, jobs = [] } = report
+  const { status, mode, checkout, migration, jobs = [] } = report
   const quality = checkout?.quality
-  const checkoutJob = jobs.find(job => job.consumer === 'checkout')
-  const lines = ['# Omega morning report', '',
+  const label = migration ? 'GitHub branch' : 'checkout'
+  const checkoutJob = jobs.find(job => job.consumer === (migration ? 'github-branch' : 'checkout'))
+  const lines = [migration ? '# Omega morning report · GitHub branch migration' : '# Omega morning report', '',
     `**Status:** ${code(status)} · **Next:** ${nextAction(status, mode, quality?.reason)}`, '',
     `Campaign ${code(report.id)} · Mode ${code(mode)} · Start: ${time(report.started)} · End: ${time(report.ended)}`,
     `Git SHA: ${code(report.revision)} · Omega version: ${code(report.version)} · Publication disabled (\`publish: false\`)`,
     '', '## Consumers', '',
   ]
-  lines.push(...consumers(jobs))
-  lines.push('', '## Checkout', '')
-  appendCheckout(lines, checkout, checkoutJob, quality, mode)
+  lines.push(...consumers(jobs, label))
+  if (migration) {
+    lines.push('', '## GitHub branch migration', '')
+    for (const [name, value] of migrationFields(migration)) lines.push(`- ${name}: ${code(value)}`)
+  }
+  lines.push('', migration ? '## GitHub branch verification' : '## Checkout', '')
+  appendCheckout(lines, checkout, checkoutJob, quality, mode, label)
   if (jobs.length) {
     lines.push('', '## Omega sessions', '')
     for (const job of jobs) lines.push(`- ${text(job.consumer)} · ${code(job.session)}`)
   }
-  lines.push('', '**Uncertainty:** Synthetic fixtures do not establish production behaviour.')
+  lines.push('', migration ? '**Scope:** Verification covers the captured GitHub response projections and guard cases only.' : '**Uncertainty:** Synthetic fixtures do not establish production behaviour.')
   return `${lines.join('\n')}\n`
 }

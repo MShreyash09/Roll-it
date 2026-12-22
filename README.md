@@ -218,6 +218,35 @@ Build profile and model stable. Set `TIRION_BUILD_PROVIDER_PROFILE` and
 `TIRION_BUILD_BASE_MODEL` explicitly to pin overrides for recovery. The
 launcher does not inspect credentials or track changes inside saved profiles.
 
+## Live GitHub repository migration
+
+Run `node src/omega.mjs react-demo --github --live` with a fresh ID, configured
+Tirion profile, Omega and the isolated Linux runtime. This makes two anonymous
+public GitHub API requests and allows at most two model generation attempts.
+Add `--controlled` immediately before `--github` for an operator checkpoint.
+
+One GitHub consumer replaces the three checkout demo jobs. Roll it captures
+repository 10270250 under the 2022-11-28 beta and 2026-03-10 standard
+representations. It verifies the selected API versions, repository identity
+and original read failure. The version and representation both change.
+The consumer is local. No upstream repository changes are made.
+
+Omega persists the projected pair in the campaign's github.json. It runs
+the generated adapter on old, new and rollback inputs and 34 additional
+guards. The worker retains its checkpoints. The host blocks pending scan.
+Use only the verified adapter.mjs as the sole file in an analysis PR against
+main. Keep that PR unmerged. After the check completes, supply SONAR_TOKEN
+on the host and resume without changing the runner, inputs or Git revision.
+
+```sh
+node src/omega.mjs react-demo --github --live --quality-pr PR_NUMBER FULL_HEAD_SHA
+node src/monitor.mjs .roll-it/campaign-react-demo
+```
+
+The mobile page and morning.html distinguish the three captured-response
+checks from the guard cases. The standalone `node replay/github-branch.mjs`
+command demonstrates a manual field change and is separate from generation.
+
 ## Live campaign monitor
 
 Start Omega as usual. In another terminal, run the monitor from the repository
@@ -301,6 +330,64 @@ heartbeats, duplicate requests and outdated versions are rejected.
 The most recent 12 accepted commands and runner transitions are visible
 in the operator's audit view. The local `controls.sqlite` retains the history.
 No controls accept shell commands, change test inputs or publish repairs.
+
+## Install Roll it and pair a device
+
+Run the private HTTPS monitor described above. The host must stay awake
+with the monitor and Tailscale Serve running. Use the same Tailscale login
+on the phone. The loopback-only monitor has no persistent authentication.
+
+1. On iPhone open the private link in Safari and choose Share → Add to Home
+   Screen. On Android use Chrome's Install app or Add to Home screen.
+2. Launch Roll it from the new icon. If asked, enter only the secret after
+   the link's # in the token field. Choose the viewer or operator credential
+   carefully. Pair inside the installed app if it has separate browser storage.
+3. Below the report, tap **Pair this device**. The device panel shows its role,
+   ID and expiry. Close and reopen the app to verify. **Forget device** removes
+   access from this session. Close other tabs containing temporary links.
+4. To review or revoke access from the host, use the full device ID from
+   the first command in the second command.
+
+```sh
+node src/pairing.mjs .roll-it/campaign-phone-demo list
+node src/pairing.mjs .roll-it/campaign-phone-demo revoke <device-id>
+```
+
+Pairing is optional and lasts seven days for that campaign. The browser
+stores a Secure, HttpOnly, SameSite=Strict cookie. The host keeps its digest
+in devices.sqlite. One browser profile has one current pairing on the host.
+Restarting the monitor rotates temporary links but preserves pairings.
+Revoking a device does not invalidate a copied temporary link, so restart
+the monitor too if a link was exposed. Operator commands still require
+both --control on the monitor and a controlled runner. Use a trusted
+dedicated HTTPS host. Cookies on a hostname are shared across ports.
+
+An open disconnected page labels its last snapshot. An offline relaunch
+offers a retry page. The service worker does not cache reports or queue commands.
+
+### Optional Web Push
+
+Set ROLL_IT_PUSH_CONTACT to a real mailto: contact you are willing to share
+with the push provider before starting the monitor. For example, in PowerShell
+replace the example address with your own.
+
+```powershell
+$env:ROLL_IT_PUSH_CONTACT = 'mailto:you@example.com'
+node src/monitor.mjs .roll-it/campaign-phone-demo --tailnet --control
+```
+
+Use **Enable notifications** in the paired app and allow the OS prompt.
+For a rehearsal, subscribe before resuming a paused offline drill. Put the app
+in the background and finish the drill. Tap the alert to reopen the monitor.
+Use **Disable notifications** to opt out. A new campaign may need a new
+subscription. Never share push.sqlite, device stores or pairing links.
+
+The monitor checks every ten seconds for a report that ended in the last
+five minutes. Alerts cover completion, review readiness, blocked work,
+errors and interruptions. Messages omit private evidence and identifiers.
+Delivery uses the browser's Apple, Google or Mozilla push service. The host
+stores the subscription and VAPID keys locally in push.sqlite. Keep the host
+online and Tailscale connected to view the report. Delivery is best effort.
 
 ## Morning report
 

@@ -29,8 +29,8 @@ async function checkQuality(identity,quality,generatedAt,scan){
   }
 }
 
-export async function liveCampaign({path,pin,dispatch,makeRows,quality,scan,afterBehaviour,onProgress}){
-  const run=campaign({path,pin,dispatch,makeRows,mode:'live',deferDraft:true,onProgress})
+export async function liveCampaign({github=false,path,pin,dispatch,makeRows,quality,scan,afterBehaviour,onProgress}){
+  const run=campaign({github,path,pin,dispatch,makeRows,mode:'live',deferDraft:true,onProgress})
   const {branch,pullRequest,revision,taskId}=quality??{}
   let candidate=null
 
@@ -39,7 +39,7 @@ export async function liveCampaign({path,pin,dispatch,makeRows,quality,scan,afte
     if(!sha256)return blocked('generated behaviour not verified')
     let source
     try{
-      source=generatedSource(dirname(path),run.jobs[2])
+      source=generatedSource(dirname(path),run.jobs.at(-1))
     }catch{
       return blocked('generated adapter checkpoint could not be verified')
     }
@@ -48,7 +48,7 @@ export async function liveCampaign({path,pin,dispatch,makeRows,quality,scan,afte
       return blocked('generated adapter does not match the verified hash')
     const generatedAt=typeof source.generatedAt==='string'?Date.parse(source.generatedAt):Number.NaN
     if(!Number.isFinite(generatedAt))return blocked('missing generated adapter timestamp')
-    if(!run.jobs[2].reused)afterBehaviour?.()
+    if(!run.jobs.at(-1).reused)afterBehaviour?.()
     if(!quality)return blocked('missing candidate analysis')
     const validScope=pullRequest!==undefined?
       typeof pullRequest==='string'&&/^[1-9]\d*$/.test(pullRequest):

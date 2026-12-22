@@ -1,3 +1,4 @@
+import { githubInputs } from './github-inputs.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { controller, stopped } from './controller.mjs'
 import { Worker } from 'node:worker_threads'
@@ -16,7 +17,7 @@ import {liveCampaign} from './generated-quality.mjs'
 import {branchEvidence} from './sonar.mjs'
 import {pullRequestEvidence} from './sonar-pr.mjs'
 
-const {id,controlled,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
+const {id,github,controlled,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
 const mode=live?'live':'offline'
 const token=process.env.SONAR_TOKEN
 delete process.env.SONAR_TOKEN
@@ -43,8 +44,13 @@ if(candidate) files.push('src/candidate-worker.mjs','src/candidate-campaign.mjs'
   'src/git.mjs','src/snapshot.mjs','src/repair-scope.mjs','src/reproduce.mjs','src/discovery/impact.mjs',
   'src/discovery/discover.mjs','src/discovery/routeExtractor.mjs','replay/checkout-sample.mjs',
   'src/sonar.mjs')
+const inputs = github ? await githubInputs(dir) : undefined
+const migration = inputs?.migration
+if(github) files.push('src/github-inputs.mjs','src/branch-cases.mjs','src/branch-repair.mjs',
+  'replay/github-branch.mjs','src/reproduce.mjs','src/discovery/impact.mjs',
+  'src/discovery/discover.mjs','src/discovery/routeExtractor.mjs')
 const pin=digest([id,revision,version,process.version,runtimeDigest(),files.map(f=>readFileSync(f,'utf8')),
-  ...(live?[mode,...liveOverrides.map(key=>process.env[key])]:[])])
+  ...(github?[migration.sha256]:[]),...(live?[mode,...liveOverrides.map(key=>process.env[key])]:[])])
 // Omega filters child environments separately. Pass only profile selectors
 // and installation paths to checkout, never raw API keys or the Sonar token.
 const liveKeys=[
@@ -60,11 +66,11 @@ function jobFailure(consumer){
 }
 
 function invokeJob(task,input){
-  const liveCheckout=live&&task.consumer==='checkout'
+  const liveCheckout=live&&(task.consumer==='checkout'||task.consumer==='github-branch')
   let worker='src/offline-worker.mjs'
   if(task.candidate)worker='src/candidate-worker.mjs'
   if(liveCheckout)worker='src/live-worker.mjs'
-  const payload=task.consumer==='checkout'
+  const payload=(task.consumer==='checkout'||task.consumer==='github-branch')
     ?{...task,checkpoint:{path:resolve(dir,'stages.sqlite'),input,interruptAfter}}
     :task
   let response
@@ -78,7 +84,7 @@ function invokeJob(task,input){
     // deliberate stop if the worker itself exited with the checkpoint code.
     let failed
     try{failed=JSON.parse(error.stdout).result}catch{}
-    if(interruptAfter && task.consumer==='checkout' && failed?.exitCode===73){
+    if(interruptAfter && (task.consumer==='checkout'||task.consumer==='github-branch') && failed?.exitCode===73){
       console.error('Checkout interrupted after '+interruptAfter+' in '+failed.id)
       throw interrupted
     }
@@ -95,7 +101,7 @@ function stop(stage){
   throw interrupted
 }
 async function runCampaign(options){
-  if(live) return await liveCampaign({...options,makeRows:checkoutCases,quality,
+  if(live) return await liveCampaign({...options,github,makeRows:github?()=>inputs.rows:checkoutCases,quality,
     scan:(identity,q)=>q.pullRequest
       ?pullRequestEvidence(token,identity,q.pullRequest)
       :branchEvidence(token,identity,q.branch,q.taskId),
@@ -120,8 +126,9 @@ function onProgress(state){
     pulse.unref()
   }
   progress=state
-  writeMorning(dir,{resumes,id,revision,version,...state,status:'running',runnerId})
-  controls?.checkpoint(state.jobs.length === 3 ? 'finalizing' : 'running')
+  writeMorning(dir,{migration,resumes,id,revision,version,...state,status:'running',runnerId})
+  const totalJobs = github ? 1 : 3
+  controls?.checkpoint(state.jobs.length === totalJobs ? 'finalizing' : 'running')
 }
 async function finish(){
   let report
@@ -129,13 +136,13 @@ async function finish(){
     report=await runCampaign({path:join(dir,'state.sqlite'),pin,dispatch,onProgress})
   }catch(error){
     const status=error===interrupted || error===stopped?'interrupted':'error'
-    if(progress)writeMorning(dir,{resumes,id,revision,version,...progress,status,reason:error===stopped?'Stopped by operator':undefined,ended:new Date().toISOString()})
+    if(progress)writeMorning(dir,{migration,resumes,id,revision,version,...progress,status,reason:error===stopped?'Stopped by operator':undefined,ended:new Date().toISOString()})
     if(status==='error')throw error
     process.exitCode=73
     return
   }
-  const result={id,revision,version,...report,ended:new Date().toISOString()}
-  writeMorning(dir,{resumes,...result,checkout:report.checkout??progress.checkout})
+  const result={migration,id,revision,version,...report,ended:new Date().toISOString()}
+  writeMorning(dir,{migration,resumes,...result,checkout:report.checkout??progress.checkout})
   console.log(JSON.stringify(result,null,2))
   if(report.status==='blocked')process.exitCode=2
 }

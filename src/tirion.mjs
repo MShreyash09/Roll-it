@@ -19,7 +19,10 @@ export function repairPrompt(source,feedback,n=1,original=source){
 }
 
 export function generate(source,feedback,n=1,original=source){
-  const prompt=repairPrompt(source,feedback,n,original)
+  return generateWithPrompt(repairPrompt(source,feedback,n,original))
+}
+
+export function generateWithPrompt(prompt){
   const env={}
   for(const key of ['TIRION_BUILD_PROVIDER_PROFILE','TIRION_BUILD_BASE_MODEL','PATH','PATHEXT','COMSPEC','WINDIR','ProgramFiles','SystemDrive','USERNAME','SystemRoot','USERPROFILE','HOME','APPDATA','LOCALAPPDATA','TEMP','TMP','LANG'])
     if(process.env[key]) env[key]=process.env[key]
