@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../.roll-it', import.meta.url))
-const reportPath = /^(?:\.[\\/])?\.roll-it[\\/](campaign-[a-z0-9_-]{1,48}|pr[1-9][0-9]{0,9}-recheck-[A-Za-z0-9]{6})$/
+const reportPath = /^(?:\.[\\/])?\.roll-it[\\/](campaign-[a-z0-9_-]{1,48}|pr[1-9]\d{0,9}-recheck-[A-Za-z0-9]{6})$/
 
 export function reportDirectory(value) {
   const match = typeof value === 'string' && reportPath.exec(value)

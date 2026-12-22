@@ -5,7 +5,7 @@ import { landscape, icon } from './morning-art.mjs'
 const missing = 'Not recorded'
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => entities[char])
-const text = value => escape(value == null || value === '' ? missing : value)
+export const text = value => escape(value == null || value === '' ? missing : value)
 const capitalize = value => typeof value === 'string' && value
   ? value[0].toUpperCase() + value.slice(1)
   : value
@@ -21,7 +21,7 @@ const ist = new Intl.DateTimeFormat('en-IN', {
   hourCycle: 'h23',
 })
 
-function time(value) {
+export function time(value) {
   if (value == null || value === '') return missing
   if (typeof value !== 'string' && typeof value !== 'number') return 'Invalid timestamp'
   const date = new Date(value)
@@ -62,7 +62,7 @@ function jobCaption(job) {
 }
 
 function consumer(job) {
-  return `<details class="job">
+  return `<details class="job" data-key="consumer-${text(job.consumer)}">
     <summary>${icon('box')}<span>${text(job.consumer)}
       <small>${jobCaption(job)}</small></span>${badge(job.status)}${icon('chevron')}</summary>
     <dl>
@@ -89,6 +89,10 @@ function consumer(job) {
 }
 
 function checkoutPanel(checkout, job) {
+  if (!checkout && !job) return `<section class="panel">
+    <h2>${icon('shield')}Checkout verification</h2>
+    <p>No checkout outcome recorded yet.</p>
+  </section>`
   const { quality, candidate } = checkout ?? {}
   return `<section class="panel" aria-labelledby="checkout-heading">
     <h2 id="checkout-heading">${icon('shield')}Checkout verification</h2>
@@ -100,7 +104,7 @@ function checkoutPanel(checkout, job) {
       ${row('SonarQube quality', badge(quality?.status))}
       ${row('Attempts', count(job?.attempts))}
     </dl>
-    <details class="evidence">
+    <details class="evidence" data-key="evidence">
       <summary><strong>Review evidence</strong>${icon('arrow')}</summary>
       <dl>
         ${row('Baseline failures', failures(checkout?.baselineFailures))}
@@ -141,7 +145,7 @@ function modeLabel(mode) {
   return capitalize(mode)
 }
 
-function renderReport(report) {
+export function renderReport(report, timeline = '') {
   const { id, mode, version, revision, status, reason, started, ended, publish, jobs, checkout } = report ?? {}
   const checkoutJob = Array.isArray(jobs) ? jobs.find(job => job?.consumer === 'checkout') : undefined
 
@@ -155,11 +159,12 @@ function renderReport(report) {
       <div aria-hidden="true">${landscape}</div>
       <div class="hero-copy">
         <small class="eyebrow">Omega &nbsp; / &nbsp; ${text(modeLabel(mode))}</small>
-        <h1 id="report-heading">Morning report</h1>
-        <div class="status"><span class="dot" aria-hidden="true"></span>${text(capitalize(status))}</div>
+        <h1 id="report-heading">${timeline ? 'Campaign monitor' : 'Morning report'}</h1>
+        <div class="status"><span class="dot" aria-hidden="true"></span>${text(timeline && status === 'running' ? 'Last recorded · Running' : capitalize(status))}</div>
         <p>${text(briefing(report))}</p>
       </div>
     </section>
+    ${timeline}
     <div class="grid">
       <section class="panel" aria-labelledby="consumers-heading">
         <h2 id="consumers-heading">${icon('box')}Consumers <small>${count(jobs)}${jobs.length === 1 ? ' job' : ' jobs'}</small></h2>
@@ -167,7 +172,7 @@ function renderReport(report) {
       </section>
       ${checkoutPanel(checkout, checkoutJob)}
     </div>
-    <details class="run">
+    <details class="run" data-key="run">
       <summary>${icon('activity')}Run details${icon('chevron')}</summary>
       <dl>
         ${field('Campaign ID', id)}
@@ -183,7 +188,7 @@ function renderReport(report) {
   <footer><small>Publication disabled · Synthetic fixtures do not establish production behaviour.</small></footer>`
 }
 
-const styles = readFileSync(new URL('./morning.css', import.meta.url), 'utf8')
+export const styles = readFileSync(new URL('./morning.css', import.meta.url), 'utf8')
 
 export function morningHTML(report) {
   return `<!doctype html>

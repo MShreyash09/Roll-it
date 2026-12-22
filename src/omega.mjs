@@ -1,4 +1,6 @@
-import {writeMorning} from './morning-store.mjs'
+import { Worker } from 'node:worker_threads'
+import { randomUUID } from 'node:crypto'
+import {writeMorning,resumeHistory} from './morning-store.mjs'
 import {tool} from './tools.mjs'
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,readFileSync} from 'node:fs'
@@ -94,10 +96,20 @@ async function runCampaign(options){
   return campaign({...options,mode,makeRows:checkoutCases,afterCreate:()=>stop('local draft creation, before receipt')})
 }
 const interrupted=new Error('Deliberate interruption')
+const runnerId = randomUUID()
+let pulse, resumes
 let progress
 function onProgress(state){
+  if (!progress) {
+    resumes = resumeHistory(dir,id,state.started)
+    pulse = new Worker(new URL('./runner-pulse.mjs', import.meta.url), {
+      workerData: { dir, id: runnerId }, env: {}
+    })
+    pulse.on('error', () => console.error('Monitor heartbeat unavailable'))
+    pulse.unref()
+  }
   progress=state
-  writeMorning(dir,{id,revision,version,...state,status:'running'})
+  writeMorning(dir,{resumes,id,revision,version,...state,status:'running',runnerId})
 }
 async function finish(){
   let report
@@ -105,14 +117,18 @@ async function finish(){
     report=await runCampaign({path:join(dir,'state.sqlite'),pin,dispatch,onProgress})
   }catch(error){
     const status=error===interrupted?'interrupted':'error'
-    if(progress)writeMorning(dir,{id,revision,version,...progress,status,ended:new Date().toISOString()})
+    if(progress)writeMorning(dir,{resumes,id,revision,version,...progress,status,ended:new Date().toISOString()})
     if(error!==interrupted)throw error
     process.exitCode=73
     return
   }
   const result={id,revision,version,...report,ended:new Date().toISOString()}
-  writeMorning(dir,{...result,checkout:report.checkout??progress.checkout})
+  writeMorning(dir,{resumes,...result,checkout:report.checkout??progress.checkout})
   console.log(JSON.stringify(result,null,2))
   if(report.status==='blocked')process.exitCode=2
 }
-await finish()
+try {
+  await finish()
+} finally {
+  await pulse?.terminate()
+}

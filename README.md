@@ -218,6 +218,39 @@ Build profile and model stable. Set `TIRION_BUILD_PROVIDER_PROFILE` and
 `TIRION_BUILD_BASE_MODEL` explicitly to pin overrides for recovery. The
 launcher does not inspect credentials or track changes inside saved profiles.
 
+## Live campaign monitor
+
+Start Omega as usual. In another terminal, run the monitor from the repository
+root once the campaign directory exists. For example, to follow an offline
+drill with a new ID, use these commands in separate terminals.
+
+```sh
+node src/omega.mjs demo-watch --interrupt-after verify-1
+node src/monitor.mjs .roll-it/campaign-demo-watch
+```
+
+Open the private link printed by the second command in a browser on the same
+machine. Resume the drill with `node src/omega.mjs demo-watch` in the first
+terminal. Keep the monitor open across the restart. Use a fresh ID for each
+new drill. The same monitor works with existing live and candidate campaigns.
+
+- The link grants read access to one campaign. Keep it out of logs and recordings.
+  Its token is removed from the address bar and retained in the tab's session
+  storage. Ctrl+C stops the server and invalidates access. Close the tab to
+  discard the last displayed snapshot. The server binds only to 127.0.0.1.
+- Visible tabs refresh every two seconds. The top bar shows the monitor
+  connection and last sync in browser time. Timeline events use IST.
+  A runner heartbeat older than ten seconds leaves execution unconfirmed.
+  Older reports may have no heartbeat. A heartbeat shows process liveness,
+  not progress. A disconnected page retains the last snapshot.
+- Pending checkout stages come from committed checkpoint metadata. Once the
+  job finishes, its own stage records take precedence. Reused work retains
+  its original timestamp. The report retains up to 32 recent resume boundaries.
+  The progress bar counts job records. Check the overall status and quality
+  result before reviewing a repair.
+- Monitoring is read-only. It never launches a repair or publishes a change.
+  Use the static morning report for a portable copy.
+
 ## Morning report
 
 Open `.roll-it/campaign-<id>/morning.html` in a browser for the phone or

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { readFileSync, closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { morningHTML } from './morning-html.mjs'
 import { morningMarkdown } from './morning.mjs'
@@ -27,7 +27,7 @@ function utc(record, source, ...keys) {
 
 const rows = (value, project) => Array.isArray(value) ? value.filter(row => row && typeof row === 'object').map(row => project(row)) : []
 
-function replace(dir, name, text) {
+export function replace(dir, name, text) {
   const temp = join(dir, `.${name}.${randomUUID()}.tmp`)
   const fd = openSync(temp, 'wx', 0o600)
   try {
@@ -41,6 +41,11 @@ function replace(dir, name, text) {
 
 export function projectMorning(report) {
   const morning = utc(pick(report, 'id mode version revision status started ended reason'), report, 'started', 'ended')
+  if (report?.status === 'running' && typeof report.runnerId === 'string') morning.runnerId = report.runnerId
+  if (Array.isArray(report?.resumes)) {
+    morning.resumes = rows(report.resumes.slice(-32), row =>
+      utc(pick(row, 'status'), row, 'ended', 'resumed'))
+  }
   morning.publish = false
   morning.jobs = rows(report?.jobs, job => ({
     ...utc(pick(job, 'consumer input hash completed session reused status'), job, 'completed'),
@@ -72,4 +77,16 @@ export function writeMorning(dir, report) {
 
 export function writeHTML(dir, morning) {
   replace(dir, 'morning.html', morningHTML(morning))
+}
+
+// Diagnostic history only. Omega's checkpoint stores remain authoritative.
+export function resumeHistory(dir, id, started) {
+  try {
+    const previous = JSON.parse(readFileSync(join(dir, 'morning.json'), 'utf8'))
+    if (previous.id !== id || previous.started !== started) return []
+    const { status, ended, resumes = [] } = projectMorning(previous)
+    return [...resumes, { status, ended, resumed: new Date().toISOString() }].slice(-32)
+  } catch {
+    return []
+  }
 }

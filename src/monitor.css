@@ -1,0 +1,56 @@
+.bar { background: var(--teal); color: white; position: sticky; top: 0; z-index: 1; }
+.bar > div, #login {
+  width: min(1080px, 100% - 2 * var(--gutter));
+  margin: auto;
+  padding-block: 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: .85rem;
+}
+#login[hidden] { display: none; }
+#login { max-width: 350px; margin-top: 10vh; flex-direction: column; }
+#token { display: block; font: inherit; padding: 10px; }
+button { border: 0; border-radius: 10px; padding: 10px 16px; min-height: 44px; cursor: pointer; font-weight: 650; }
+#refresh { background: #ffffff1c; color: white; margin-left: auto; }
+#updated { opacity: .85; white-space: nowrap; }
+.stale .bar { background: #873909; }
+.stale .runner { display: none; }
+.stale #report { opacity: .72; }
+.hero { min-height: 0; }
+.hero-copy { padding-block: 26px; width: 52%; }
+.hero h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.execution { margin-top: 16px; }
+.execution .runner { color: #904211; }
+.execution .online { color: var(--mint-ink); }
+.meter { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.meter code { overflow-wrap: anywhere; }
+.meter label { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .85rem; }
+progress { accent-color: #247663; height: 10px; }
+.events { margin: 18px 0 0 6px; list-style: none; padding: 0; }
+.events li {
+  display: flex;
+  gap: 4px 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  border-left: 2px solid var(--line);
+  position: relative;
+  padding: 0 0 14px 18px;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+.events li:last-child { padding-bottom: 0; border-color: transparent; }
+.events li::before { content: ""; position: absolute; top: 6px; left: -6px; width: 10px; height: 10px; border-radius: 50%; background: #287669; }
+.events li:last-child::before { background: #ce5528; }
+.events span { font-weight: 620; }
+.events small, .events time { color: var(--muted); }
+.events time { font-size: .8rem; font-variant-numeric: tabular-nums; margin-left: auto; }
+@media (max-width: 699px) {
+  .hero-copy { width: 100%; padding: 20px; }
+  .hero .landscape { display: none; }
+  .events time { width: 100%; }
+  .execution .runner { width: 100%; }
+  .bar > div { gap: 7px; font-size: .78rem; }
+  #updated { font-size: .7rem; }
+}
+@media print { .bar { display: none; } }
