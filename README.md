@@ -220,6 +220,22 @@ launcher does not inspect credentials or track changes inside saved profiles.
 
 ## Morning report
 
+Open `.roll-it/campaign-<id>/morning.html` in a browser for the phone or
+desktop view. Expand a consumer for decisions and original completion
+times. Open **Review evidence** for baseline failures, repair attempts,
+candidate hashes and the quality check. **Run details** identifies the
+campaign and its original Git revision. Times are shown in IST.
+
+Omega writes this self-contained page alongside the JSON and Markdown
+reports. Reload the page to see a newer snapshot. A copied page stays
+frozen and contains private run identifiers. Transfer only the HTML file
+to a trusted device and keep it private. It works offline without a server,
+scripts or credentials. It cannot approve, publish or control a run.
+
+For an older saved report, run `node src/report.mjs .roll-it/campaign-<id>`
+with the actual directory name. This replaces only `morning.html` from
+the saved `morning.json`. It does not rerun or revalidate the campaign.
+
 Open `.roll-it/campaign-<id>/morning.md` for the current status, next action,
 original completion times in IST, job reuse and failed checkout phases.
 `morning.json` contains the same evidence with UTC timestamps, full hashes

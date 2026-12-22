@@ -11,7 +11,7 @@ function phases(values) {
   return values.map(code).join(', ') || 'none'
 }
 
-function nextAction(status, mode, reason = '') {
+export function nextAction(status, mode, reason = '') {
   if (status === 'error' || status === 'interrupted') return 'Inspect the run and resume unfinished work.'
   if (status === 'ready for human review') return 'Review the candidate and its evidence before approving it.'
   if (mode === 'offline' && status === 'complete') return 'Use this report as a drill only.'

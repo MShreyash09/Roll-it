@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { closeSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { morningHTML } from './morning-html.mjs'
 import { morningMarkdown } from './morning.mjs'
 
 function pick(source, fields) {
@@ -38,7 +39,7 @@ function replace(dir, name, text) {
   }
 }
 
-export function writeMorning(dir, report) {
+export function projectMorning(report) {
   const morning = utc(pick(report, 'id mode version revision status started ended reason'), report, 'started', 'ended')
   morning.publish = false
   morning.jobs = rows(report?.jobs, job => ({
@@ -56,9 +57,19 @@ export function writeMorning(dir, report) {
     if (checkout.candidate) summary.candidate = pick(checkout.candidate, 'revision sha256')
     if (checkout.quality) summary.quality = utc(pick(checkout.quality, 'status reason analysisId analyzedAt'), checkout.quality, 'analyzedAt')
   }
+  return morning
+}
+
+export function writeMorning(dir, report) {
+  const morning = projectMorning(report)
   const json = `${JSON.stringify(morning, null, 2)}\n`
   const markdown = morningMarkdown(morning)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   replace(dir, 'morning.json', json)
   replace(dir, 'morning.md', markdown)
+  writeHTML(dir, morning)
+}
+
+export function writeHTML(dir, morning) {
+  replace(dir, 'morning.html', morningHTML(morning))
 }
