@@ -1,0 +1,24 @@
+{
+  "id": "six-hours-78705b03-4e2e-4aad-bcf3-c6fb58471125",
+  "mode": "six-hours",
+  "count": 96,
+  "revision": "5aa970359b8550143e82a42ab285cb628ec07ddd",
+  "node": "v26.15.1",
+  "omega": "1.5.0",
+  "runtime": "72e21d4997cdf1d1b4046a02d2d8556a5efae6d1d734d077674bc6b1e83a117e",
+  "launcher": "d3c6c3ef388dbafd98bf14c79d0ea42c50dda0c0f1a81010e6e3c286a740bc92",
+  "contracts": {
+    "github": "f04640bf396fdf9f62aa56c4cfc2b276a898eaa4220d412d4750020d4eb3bd46",
+    "checkout": "f437a4c21f4b7da09e7930694500f6f9ab22339f6acddf40e772d9b9ee8cf8e4"
+  },
+  "capture": "83943cf8894beb6e766eecc255cf52c2f6a1e8b8fe6e853fbf52e6614e94ad32",
+  "files": {
+    "overnight/run.mjs": "af3a999d148cb44dd0d4ef6c0603330c280825f5593f210534ab6dc289d7d4bc",
+    "overnight/worker.mjs": "8d30c7dcfc9b0c83076243a7caa2a190851f82edf756b45733d876be8e525006",
+    "overnight/cases.mjs": "daf7b22baeba31cffc4a9fce548dce102a0b4815fb31eca068badc040a4a8358",
+    "src/isolate.mjs": "4baa173e03b7c20490b4363a50cee086541b450c791c588bd7a39a6f6c61751f",
+    "src/branch-cases.mjs": "2fda41a0329f2d11575ed41437a296a11bf2360ada77fd62edb8b84292b0ddb7",
+    "src/tools.mjs": "7a62c3cb7c09a89cfcda5332917bd248f666b1cfcf6a7bd80ad5e99a22bfdb22",
+    "package-lock.json": "c067a55155599176b22eb4f5cdacadf36c8c8ef06425c47502ae6d993e396cd7"
+  }
+}
