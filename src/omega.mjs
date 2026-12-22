@@ -1,3 +1,5 @@
+import { DatabaseSync } from 'node:sqlite'
+import { controller, stopped } from './controller.mjs'
 import { Worker } from 'node:worker_threads'
 import { randomUUID } from 'node:crypto'
 import {writeMorning,resumeHistory} from './morning-store.mjs'
@@ -14,7 +16,7 @@ import {liveCampaign} from './generated-quality.mjs'
 import {branchEvidence} from './sonar.mjs'
 import {pullRequestEvidence} from './sonar-pr.mjs'
 
-const {id,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
+const {id,controlled,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
 const mode=live?'live':'offline'
 const token=process.env.SONAR_TOKEN
 delete process.env.SONAR_TOKEN
@@ -50,6 +52,14 @@ const liveKeys=[
 ]
 const liveArgs=['--timeout-ms','420000',...liveKeys.filter(key=>env[key]).flatMap(key=>['--pass-env',key])]
 function dispatch(task,input){
+  return controls ? controls.dispatch(invokeJob,task,input) : invokeJob(task,input)
+}
+
+function jobFailure(consumer){
+  return Object.assign(Error('Omega worker failed for '+consumer), {code:'OMEGA_WORKER_FAILED'})
+}
+
+function invokeJob(task,input){
   const liveCheckout=live&&task.consumer==='checkout'
   let worker='src/offline-worker.mjs'
   if(task.candidate)worker='src/candidate-worker.mjs'
@@ -72,11 +82,11 @@ function dispatch(task,input){
       console.error('Checkout interrupted after '+interruptAfter+' in '+failed.id)
       throw interrupted
     }
-    throw Error('Omega worker failed for '+task.consumer)
+    throw jobFailure(task.consumer)
   }
   const run=response.result
   if(response.status!=='succeeded'||run?.status!=='succeeded'||run.exitCode!==0)
-    throw Error('Omega worker failed for '+task.consumer)
+    throw jobFailure(task.consumer)
   return {session:run.id,result:JSON.parse(run.stdout)}
 }
 function stop(stage){
@@ -97,10 +107,11 @@ async function runCampaign(options){
 }
 const interrupted=new Error('Deliberate interruption')
 const runnerId = randomUUID()
-let pulse, resumes
+let pulse, resumes, controls
 let progress
 function onProgress(state){
   if (!progress) {
+    if (controlled) controls = controller(dir, runnerId)
     resumes = resumeHistory(dir,id,state.started)
     pulse = new Worker(new URL('./runner-pulse.mjs', import.meta.url), {
       workerData: { dir, id: runnerId }, env: {}
@@ -110,15 +121,16 @@ function onProgress(state){
   }
   progress=state
   writeMorning(dir,{resumes,id,revision,version,...state,status:'running',runnerId})
+  controls?.checkpoint(state.jobs.length === 3 ? 'finalizing' : 'running')
 }
 async function finish(){
   let report
   try{
     report=await runCampaign({path:join(dir,'state.sqlite'),pin,dispatch,onProgress})
   }catch(error){
-    const status=error===interrupted?'interrupted':'error'
-    if(progress)writeMorning(dir,{resumes,id,revision,version,...progress,status,ended:new Date().toISOString()})
-    if(error!==interrupted)throw error
+    const status=error===interrupted || error===stopped?'interrupted':'error'
+    if(progress)writeMorning(dir,{resumes,id,revision,version,...progress,status,reason:error===stopped?'Stopped by operator':undefined,ended:new Date().toISOString()})
+    if(status==='error')throw error
     process.exitCode=73
     return
   }
@@ -127,8 +139,16 @@ async function finish(){
   console.log(JSON.stringify(result,null,2))
   if(report.status==='blocked')process.exitCode=2
 }
+// A paused campaign must not be advanced by a second CLI invocation.
+const lease = new DatabaseSync(join(dir,'coordinator.sqlite'))
 try {
+  lease.exec('BEGIN IMMEDIATE')
   await finish()
 } finally {
-  await pulse?.terminate()
+  try {
+    controls?.end()
+  } finally {
+    lease.close()
+    await pulse?.terminate()
+  }
 }

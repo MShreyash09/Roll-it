@@ -126,7 +126,18 @@ function checkoutPanel(checkout, job) {
   </section>`
 }
 
+const controlGuidance = new Map([
+  ['paused', 'Work is paused at a checkpoint. An operator can resume or stop the run.'],
+  ['pausing', 'Omega will pause at the next job boundary.'],
+  ['resuming', 'Waiting for Omega to resume.'],
+  ['stopping', 'Omega will stop at the next job boundary.'],
+  ['retryable', 'A worker failed. An operator can retry once within five minutes.'],
+  ['retrying', 'Omega is preparing the requested retry.'],
+  ['finalizing', 'All jobs are recorded. Waiting for the final decision.']
+])
+
 function briefing(report) {
+  if (controlGuidance.has(report.status)) return controlGuidance.get(report.status)
   const { status, mode, checkout, reason } = report
   const quality = checkout?.quality
   if (status === 'ready for human review' && checkout?.behaviour === 'passed' &&

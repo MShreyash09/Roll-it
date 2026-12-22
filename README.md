@@ -251,6 +251,57 @@ new drill. The same monitor works with existing live and candidate campaigns.
 - Monitoring is read-only. It never launches a repair or publishes a change.
   Use the static morning report for a portable copy.
 
+## Private campaign controls
+
+Controls are opt-in. Use a new ID for this offline rehearsal. Start the runner
+in one terminal and wait for it to create the campaign directory.
+
+```sh
+node src/omega.mjs phone-demo --controlled
+```
+
+It starts paused before the first job. For local use, open another terminal
+and run `node src/monitor.mjs .roll-it/campaign-phone-demo --control`.
+For phone access, use the following command instead.
+
+```sh
+node src/monitor.mjs .roll-it/campaign-phone-demo --control --tailnet
+```
+
+1. Connect both devices to Tailscale with the same user login. The runner
+   machine must have a Tailscale HTTPS domain. Only the machine owner's
+   Tailscale login is accepted through the private proxy.
+2. Check `tailscale serve status` first. Use an unused HTTPS port 8443.
+   Run the printed `tailscale serve --https=8443 <local-port>` command in
+   a third terminal. Leave it in the foreground. Use [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve).
+   Never use Funnel. HTTPS certificate issuance can make the device's DNS
+   name visible in public certificate logs.
+3. Transfer the appropriate private link securely to the phone and open it
+   in Safari. The first link grants viewing. The operator link also grants
+   control. Anyone with the same login and that link can operate the run.
+   Keep both links out of recordings. Reopen the link after a full refresh.
+4. Tap **Resume**. A pause or confirmed stop is acknowledged between jobs.
+   The current job can finish first. A paused runner remains alive and needs
+   the host to stay awake. Stopping saves an interrupted report and exits
+   with code 73. Restart with the original command to reuse checkpoints.
+   Once final checks begin, controls close.
+5. Stop Serve first with Ctrl+C, then stop the monitor. Closing the monitor
+   leaves Omega alone. Restart the monitor to rotate both links. If the
+   proxy is unavailable, use a local monitor with the same campaign.
+
+The same flags work with an existing Omega invocation. Place `--controlled`
+immediately after the ID, before other flags. Omitting `--control` on the
+monitor keeps it read-only. A monitor cannot enable control on a normal run.
+
+A failed invoice or notification worker allows one operator-requested retry
+per campaign, shared across restarts. The request window lasts five minutes.
+No remote retry is available for checkout generation, failed verification
+or quality gates. A command specifies the runner and state version. Stale
+heartbeats, duplicate requests and outdated versions are rejected.
+The most recent 12 accepted commands and runner transitions are visible
+in the operator's audit view. The local `controls.sqlite` retains the history.
+No controls accept shell commands, change test inputs or publish repairs.
+
 ## Morning report
 
 Open `.roll-it/campaign-<id>/morning.html` in a browser for the phone or

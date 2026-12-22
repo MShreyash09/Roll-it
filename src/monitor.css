@@ -54,3 +54,12 @@ progress { accent-color: #247663; height: 10px; }
   #updated { font-size: .7rem; }
 }
 @media print { .bar { display: none; } }
+#controls { width: min(1080px, 100% - 2 * var(--gutter)); margin: 16px auto 0; }
+#controls p, #controls li { color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+#controls > div { display: flex; gap: 10px; }
+#controls button { flex: 1; max-width: 220px; margin: 14px 0; color: white; background: var(--teal); }
+#controls button[data-action="stop"] { background: #fae6df; color: #802905; }
+#controls button:disabled { opacity: .6; }
+#controls summary { cursor: pointer; font-size: .875rem; font-weight: 600; padding-block: 10px; }
+#controls ul { padding-left: 1em; line-height: 1.9; }
+@media print { #controls { display: none; } }

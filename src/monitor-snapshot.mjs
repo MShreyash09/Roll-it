@@ -18,7 +18,7 @@ function readCheckpoints(dir) {
   }
 }
 
-function runnerState(dir, saved, now) {
+export function runnerState(dir, saved, now) {
   if (saved.status !== 'running') return 'finished'
   if (!saved.runnerId) return 'unknown'
   try {
@@ -29,13 +29,15 @@ function runnerState(dir, saved, now) {
   return 'stale'
 }
 
-export function snapshot(dir, now = Date.now()) {
+export function snapshot(dir, now = Date.now(), controls) {
   const saved = JSON.parse(readFileSync(reportFile(dir, 'morning.json'), 'utf8'))
   if (!saved?.id || !saved.status || saved.publish !== false || !Array.isArray(saved.jobs))
     throw Error('Expected a saved Omega report')
   const report = projectMorning(saved)
   const runner = runnerState(dir, saved, now)
   const checkpoints = report.jobs.some(job => job.consumer === 'checkout') ? [] : readCheckpoints(dir)
+  if (controls && runner === 'online' && controls.runnerId === saved.runnerId &&
+      !['ended', 'running'].includes(controls.state)) report.status = controls.state
   const timeline = executionTimeline(report, checkpoints, runner)
   return { observedAt: new Date(now).toISOString(), html: renderReport(report, timeline) }
 }

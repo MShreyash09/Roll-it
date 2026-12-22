@@ -24,6 +24,7 @@ ${asset('./monitor.css')}</style>
   <label>Private monitor token <input id="token" type="password" autocomplete="off" required></label>
   <button>Connect</button>
 </form>
+<section id="controls" class="panel" hidden></section>
 <div id="report"></div>
 <script>${script}</script>
 </body>
