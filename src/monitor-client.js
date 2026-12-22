@@ -4,22 +4,9 @@
     history.replaceState(history.state, "", location.href.split("#", 1)[0]);
   }
 
-  const key = "roll-it:token";
+
   const valid = value => /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(value || "");
-  const store = value => {
-    try {
-      if (value) sessionStorage.setItem(key, value);
-      else sessionStorage.removeItem(key);
-    } catch { /* Storage is optional. */ }
-  };
-
-  let token = fragment;
-  if (!fragment) {
-    try { token = sessionStorage.getItem(key); } catch { /* No fallback. */ }
-  }
-  token = valid(token) ? token : "";
-  store(token);
-
+  let token = valid(fragment) ? fragment : "";
   function init() {
     const $ = id => document.getElementById(id);
     const connection = $("connection"), updated = $("updated"), report = $("report");
@@ -41,7 +28,7 @@
     function signIn(message) {
       clearInterval(timer);
       token = "";
-      store("");
+
       form.hidden = false;
       status(message, lastHtml !== undefined);
     }
@@ -98,8 +85,8 @@
     function start() {
       form.hidden = true;
       disconnected();
-      timer = setInterval(() => { if (!document.hidden) poll(); }, 2000);
-      poll();
+      timer = setInterval(() => { if (!document.hidden) void poll(); }, 2000);
+      void poll();
     }
 
     form.addEventListener("submit", event => {
@@ -109,14 +96,14 @@
       if (token) return;
       if (!valid(value)) return signIn("Enter a valid token");
       token = value;
-      store(token);
+
       start();
     });
     $("refresh").addEventListener("click", event => {
       event.preventDefault();
-      poll();
+      void poll();
     });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) void poll(); });
     if (token) start();
     else signIn("Sign in required");
   }

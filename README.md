@@ -235,8 +235,8 @@ terminal. Keep the monitor open across the restart. Use a fresh ID for each
 new drill. The same monitor works with existing live and candidate campaigns.
 
 - The link grants read access to one campaign. Keep it out of logs and recordings.
-  Its token is removed from the address bar and retained in the tab's session
-  storage. Ctrl+C stops the server and invalidates access. Close the tab to
+  Its token is removed from the address bar and kept only in memory. Reopen
+  the link after reloading. Ctrl+C stops the server and invalidates access. Close the tab to
   discard the last displayed snapshot. The server binds only to 127.0.0.1.
 - Visible tabs refresh every two seconds. The top bar shows the monitor
   connection and last sync in browser time. Timeline events use IST.
