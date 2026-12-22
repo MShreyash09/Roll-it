@@ -6,7 +6,7 @@ Place the exact verified Tirion candidates in the ignored folder `.roll-it/froze
 
 - `node overnight/run.mjs smoke` exercises both workers once. It cannot qualify.
 - `pwsh -NoProfile -File overnight/start.ps1` starts a fresh six-hour attempt and requests temporary idle sleep prevention.
-- `node overnight/audit.mjs runs/<run-id>` checks the evidence offline. Exit 2 means the end record is missing. A stopped process may also have an incomplete log. Check the latest timestamp.
+- `node overnight/audit.mjs` checks the published six-hour evidence offline. Exit 2 means the end record is missing. A stopped process may also have an incomplete log. Check the latest timestamp.
 
 Each Omega session runs one isolated batch. The first includes the GitHub capture and existing branch guards. Subsequent coverage comes from deterministic generated contract cases. Every index adds baseline, upgrade, rollback and three review checks. Each contract advances by 96 indices per batch. Tirion generated the case generator and the two original repairs. No ongoing model calls, production traffic or additional Sonar scans are involved.
 

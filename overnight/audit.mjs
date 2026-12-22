@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import assert from 'node:assert/strict'
 
-const dir=process.argv[2]
-const read=name=>readFileSync(join(dir,name),'utf8')
+// Audit the published campaign only. Never open a caller-supplied path.
+const dir=new URL('../runs/six-hours-78705b03-4e2e-4aad-bcf3-c6fb58471125/',import.meta.url)
+const read=name=>readFileSync(new URL(name,dir),'utf8')
 const plan=JSON.parse(read('plan.json'))
 const events=read('events.jsonl').trimEnd().split('\n').map(line=>JSON.parse(line))
 const start=events.shift()
