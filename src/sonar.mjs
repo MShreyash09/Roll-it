@@ -1,8 +1,8 @@
 import {createHash} from 'node:crypto'
 export const project = 'MShreyash09_night-watch'
 const origin = 'https://sonarcloud.io'
-function reader(token,request){
-  if (!token?.trim()) throw Error('SONAR_TOKEN missing in this terminal')
+export function reader(token,request){
+  if (!token?.trim()) throw Object.assign(Error('SONAR_TOKEN missing in this terminal'),{code:'SONAR_TOKEN_MISSING'})
   return async function get(endpoint, params,raw=false) {
     const url = new URL('/api/' + endpoint, origin)
     url.search = new URLSearchParams(params)

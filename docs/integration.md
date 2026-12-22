@@ -104,11 +104,67 @@ generation may use quota, send data externally or incur charges.
 
 ### Generated adapter quality
 
-The trusted host reads an existing SonarQube Cloud **branch analysis**.
-It cannot initiate an upload. A passing main gate, a Vortex connection,
-a successful model request and local lint output cannot clear this check.
-Check [branch support for your plan](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans)
-before arranging the scan. A main-only plan leaves this workflow blocked.
+Roll it reads an existing analysis. Only an authorized operator creates a
+branch or PR. No merge, deployment or automatic source upload occurs.
+A passing main gate, a Vortex connection, a successful model request and
+local lint output cannot clear this check.
+
+#### GitHub automatic analysis
+
+This route supports a [PR targeting main](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans)
+without switching off automatic analysis or obtaining a scanner task ID.
+
+1. Inspect the verified `.roll-it/campaign-<id>/adapter.mjs` as text. For
+   an authorized scan, use a separate clean branch off the private Roll-it
+   repository's main. Add only that file at the root as `adapter.mjs`.
+   Preserve its bytes, including the final newline. Never commit the campaign
+   directory. Open a draft PR against main and leave it unmerged.
+2. Wait for SonarCloud Code Analysis on the exact PR head. Use the GitHub CLI
+   signed in to this repository. Run `gh auth status` and `gh pr view NUMBER`.
+   The trusted host also needs a SonarQube Cloud token with project browse
+   and source access. Use the short-lived token instructions above.
+3. Run in the original Roll it checkout with the same ID, HEAD, workflow
+   files and Build overrides. Keep the token out of chat and command history.
+
+~~~powershell
+$id = Read-Host 'Original campaign ID'
+$pr = Read-Host 'PR number'
+$head = gh pr view $pr --repo MShreyash09/Roll-it --json headRefOid --jq '.headRefOid'
+if ($LASTEXITCODE -ne 0) { throw 'Check your GitHub CLI login and PR number' }
+try {
+    $env:SONAR_TOKEN = Read-Host 'Sonar token' -MaskInput
+    node src/omega.mjs $id --live --quality-pr $pr $head
+} finally {
+    Remove-Item Env:SONAR_TOKEN -ErrorAction SilentlyContinue
+}
+~~~
+
+The reader checks the one-file diff and GitHub blob SHA-256, the official
+SonarQube Cloud app check for that head, the Sonar PR revision, analyzed
+source and quality gate. It reads current evidence again to detect changes.
+The `github-check-` prefix identifies the GitHub check run associated with
+the Sonar PR snapshot. It is distinct from a Sonar Compute Engine task ID.
+A missing token, unsupported API response or mismatched bytes keeps the
+campaign blocked even if GitHub displays a green check. Retrying this command
+on a completed campaign reuses the job results.
+
+#### If the PR check is green but the campaign is blocked
+
+- **Sonar token required on the host** means the private source reader
+  has no credential. The GitHub login cannot grant Sonar source access.
+- **Candidate scan unavailable** can mean a pending check, missing project
+  permissions, an updated PR head or an unsupported API response. Confirm
+  the single-file diff and that the PR is still open.
+- **Candidate analysis is not current** can indicate clock drift. Compare
+  `[DateTime]::UtcNow` with the Date response header from SonarQube Cloud.
+  Keep the PC clock synchronized. Do not change checkpoint timestamps or
+  relax the freshness checks.
+- A failed `main` gate remains a separate issue. Passing the PR check does
+  not fix findings already on the target branch.
+
+#### Existing branch analysis
+
+This alternative requires branch analysis support for your Sonar plan.
 
 1. After isolated verification, expect exit 2 and a missing-analysis
    message. Inspect `.roll-it/campaign-<id>/morning.md` and the corresponding

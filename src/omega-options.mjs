@@ -1,5 +1,5 @@
 import {candidateBranch} from './candidate-gate.mjs'
-const usage='Usage: node src/omega.mjs CAMPAIGN_ID [--interrupt | --interrupt-after STAGE] [--live [--quality BRANCH REVISION TASK_ID] | --candidate REPO FULL_SHA FIXTURES [--sonar BRANCH TASK_ID]]'
+const usage='Usage: node src/omega.mjs CAMPAIGN_ID [--interrupt | --interrupt-after STAGE] [--live [--quality BRANCH REVISION TASK_ID | --quality-pr PR_NUMBER FULL_HEAD_SHA] | --candidate REPO FULL_SHA FIXTURES [--sonar BRANCH TASK_ID]]'
 
 function readCandidate(value){
   const candidate={repo:value(),revision:value(),fixtures:value()}
@@ -12,6 +12,12 @@ function readQuality(value){
   if(!/^[a-f0-9]{40}$/.test(revision)) throw Error(usage)
   if(!candidateBranch(branch)) throw Error(usage)
   return {branch,revision,taskId}
+}
+
+function readQualityPr(value){
+  const pullRequest=value(),revision=value()
+  if(!/^[1-9]\d*$/.test(pullRequest)||!/^[a-f0-9]{40}$/.test(revision)) throw Error(usage)
+  return {pullRequest,revision}
 }
 
 export function omegaOptions(argv){
@@ -29,6 +35,7 @@ function flags(id,args){
     if(typeof arg!=='string'||!arg.trim()||arg.startsWith('--')) throw Error(usage)
     return arg
   }
+  const readers=new Map([['--quality',readQuality],['--quality-pr',readQualityPr]])
   while(args.length){
     const flag=args.pop()
     if(flag==='--interrupt'&&!interrupt){
@@ -41,8 +48,8 @@ function flags(id,args){
       sonar={branch:value(),taskId:value()}
     }else if(flag==='--live'&&!live){
       live=true
-    }else if(flag==='--quality'&&!quality){
-      quality=readQuality(value)
+    }else if(readers.has(flag)&&!quality){
+      quality=readers.get(flag)(value)
     }else throw Error(usage)
   }
   return validate({id,interrupt,candidate,sonar},interruptAfter,live,quality)

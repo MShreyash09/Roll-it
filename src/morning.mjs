@@ -16,11 +16,13 @@ function nextAction(status, mode, reason = '') {
   if (status === 'ready for human review') return 'Review the candidate and its evidence before approving it.'
   if (mode === 'offline' && status === 'complete') return 'Use this report as a drill only.'
   if (status === 'running') return 'Wait for the unfinished jobs or resume after a stop.'
+  if (reason === 'Sonar token required on the host') return 'Set SONAR_TOKEN only on the host and repeat the same quality check.'
+  if (reason === 'missing candidate analysis' && mode === 'live') return 'Scan `adapter.mjs` and resume with `--quality-pr` or `--quality`.'
   if (reason === 'missing candidate analysis') {
     const flag = mode === 'candidate' ? '--sonar' : '--quality'
     return `Scan \`adapter.mjs\` and resume with ${code(flag)}.`
   }
-  if (reason === 'candidate scan unavailable') return 'Check Sonar access, the branch and the analysis task, then resume.'
+  if (reason === 'candidate scan unavailable') return 'Check Sonar access and the current branch or pull request analysis, then resume.'
   return 'Review the recorded outcomes before proceeding.'
 }
 

@@ -191,6 +191,12 @@ checkout job's stages and `publish: false`. A passing isolation result exports
 campaign remains blocked until the host verifies matching SonarQube
 evidence. It creates no draft and never uploads or commits the adapter.
 
+For GitHub automatic analysis, an authorized operator opens a private
+single-file draft PR targeting main. Resume with the PR number and exact
+head SHA. The CLI only reads evidence. See [setup and token handling](docs/integration.md#github-automatic-analysis).
+
+    node src/omega.mjs checkout-live-01 --live --quality-pr PR_NUMBER FULL_HEAD_SHA
+
 Use the same campaign ID after a branch analysis. Replace the last three
 arguments with the analyzed branch, full Git commit and Sonar Compute
 Engine task ID. Follow the [scan instructions](docs/integration.md#generated-adapter-quality)

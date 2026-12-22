@@ -29,6 +29,7 @@ export function tool(name){
   const local=process.env.LOCALAPPDATA||join(home,'AppData/Local')
   const programs=process.env.ProgramFiles||'C:/Program Files'
   const locations={
+    gh:[join(programs,'GitHub CLI/gh.exe'),join(local,'Programs/GitHub CLI/gh.exe')],
     git:[join(programs,'Git/cmd/git.exe'),join(local,'Programs/Git/cmd/git.exe')],
     tirion:[join(local,'Programs/tirion/tirion.exe'),join(programs,'Tirion/tirion.exe'),join(home,'.local/bin/tirion.exe')],
     wsl:[join(process.env.SystemRoot||'C:/Windows','System32/wsl.exe')]

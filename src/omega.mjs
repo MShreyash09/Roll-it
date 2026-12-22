@@ -10,6 +10,7 @@ import {omegaOptions} from './omega-options.mjs'
 import {candidateCampaign,pinCandidate} from './candidate-campaign.mjs'
 import {liveCampaign} from './generated-quality.mjs'
 import {branchEvidence} from './sonar.mjs'
+import {pullRequestEvidence} from './sonar-pr.mjs'
 
 const {id,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
 const mode=live?'live':'offline'
@@ -33,7 +34,7 @@ const revision=execFileSync(tool('git'),['rev-parse','HEAD'],{encoding:'utf8'}).
 const files=['src/omega.mjs','src/candidate-gate.mjs','src/omega-options.mjs','src/tools.mjs','src/campaign.mjs','src/stages.mjs','src/offline-worker.mjs',
   'src/repair.mjs','src/isolate.mjs','src/tirion.mjs','replay/run.mjs','package-lock.json']
 if(live) files.push('src/live-worker.mjs','src/generated-quality.mjs','src/generated-source.mjs',
-  'src/sonar.mjs')
+  'src/sonar.mjs','src/sonar-pr.mjs','src/github-head.mjs')
 if(candidate) files.push('src/candidate-worker.mjs','src/candidate-campaign.mjs','src/checkout.mjs',
   'src/git.mjs','src/snapshot.mjs','src/repair-scope.mjs','src/reproduce.mjs','src/discovery/impact.mjs',
   'src/discovery/discover.mjs','src/discovery/routeExtractor.mjs','replay/checkout-sample.mjs',
@@ -83,7 +84,9 @@ function stop(stage){
 }
 async function runCampaign(options){
   if(live) return await liveCampaign({...options,makeRows:checkoutCases,quality,
-    scan:(identity,q)=>branchEvidence(token,identity,q.branch,q.taskId),
+    scan:(identity,q)=>q.pullRequest
+      ?pullRequestEvidence(token,identity,q.pullRequest)
+      :branchEvidence(token,identity,q.branch,q.taskId),
     afterBehaviour:()=>stop('checkout verification, before host quality check')})
   if(candidate) return await candidateCampaign({...options,candidate:pinCandidate(candidate),
     afterBehaviour:()=>stop('checkout verification, before host quality check'),

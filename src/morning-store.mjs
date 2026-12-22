@@ -24,7 +24,7 @@ function utc(record, source, ...keys) {
   return record
 }
 
-const rows = (value, project) => Array.isArray(value) ? value.filter(row => row && typeof row === 'object').map(project) : []
+const rows = (value, project) => Array.isArray(value) ? value.filter(row => row && typeof row === 'object').map(row => project(row)) : []
 
 function replace(dir, name, text) {
   const temp = join(dir, `.${name}.${randomUUID()}.tmp`)
