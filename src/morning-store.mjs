@@ -59,6 +59,9 @@ export function projectMorning(report) {
   }
   if (report?.migration) morning.migration = pick(report.migration,
     'repo beforeVersion afterVersion branch endpoint sha256 realChecks guardChecks')
+  const impact = report?.impact ?? report?.migration?.impact ?? report?.checkout?.impact
+  if (Array.isArray(impact)) morning.impact = rows(impact, edge =>
+    pick(edge, 'endpoint provider providerLine file fetchLine line field status reason'))
   projectRecovery(morning,report)
   morning.publish = false
   morning.jobs = rows(report?.jobs, job => ({

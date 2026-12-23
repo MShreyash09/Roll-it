@@ -1,9 +1,74 @@
 # Roll it
 
-Roll it checks whether a checkout adapter preserves customer IDs and billing
-cities through an API upgrade and rollback. Static discovery finds possible
-breaks in Express and fetch code without executing it. The isolated verifier
-compares committed adapters against trusted synthetic orders.
+**Find the consumers an API change puts at risk, reproduce the difference and verify a repair.**
+
+| Module | Question | Evidence |
+| --- | --- | --- |
+| API impact analyser | Which consumers read the changed fields? | Git snapshots, Express routes, fetch sites and field read locations |
+| Behavioural verifier | Which reads actually changed? | Revision-pinned samples, expected values and rollback checks |
+| Autonomous migration agent | Can the supported adapter be repaired safely? | Tirion proposals, isolated Omega verification, candidate-specific SonarQube gates and a review decision |
+
+A GitHub repository response used to include `master_branch`. Our newer capture only has `default_branch`. A consumer reading the old field loses the branch name. Roll it reproduces that failure, asks Tirion for a scoped adapter, then checks the upgrade and rollback in isolation. Omega saves progress. SonarQube checks the exact adapter submitted for review.
+
+[Three-minute walkthrough](docs/demo-script.md) · [Six-hour evidence](runs/six-hours-78705b03-4e2e-4aad-bcf3-c6fb58471125/summary.json) · [Recovery evidence](runs/pr-3-recovery.md) · [SonarQube on main](https://sonarcloud.io/dashboard?id=MShreyash09_night-watch&branch=main)
+
+## What the runs show
+
+| Question | Evidence | Result |
+| --- | --- | --- |
+| Can a repair pass tests and still need work? | [PR #3](https://github.com/MShreyash09/Roll-it/pull/3) · [failed check](https://github.com/MShreyash09/Roll-it/runs/158156577982) · [fresh check](https://github.com/MShreyash09/Roll-it/runs/158158420646) | A deliberate sorting defect passed 37 behavior checks. SonarQube flagged S2871 on line 2. One Tirion repair removed the unnecessary sort. All 37 checks passed again and the new gate passed. |
+| What ran unattended? | [UTC log](runs/six-hours-78705b03-4e2e-4aad-bcf3-c6fb58471125/events.jsonl) · [frozen plan](runs/six-hours-78705b03-4e2e-4aad-bcf3-c6fb58471125/plan.json) | 16,224 Omega sessions in six consecutive hours. 9,345,061 checks on two fixed Tirion repairs with zero mismatches or execution errors. Inputs included a real GitHub projection and generated contract cases. |
+| How well does triage generalize? | [18 historical changes](benchmark/migrations/README.md) | Paired replay classified 15/18 correctly. Exact-path comparison scored 17/18. Review possible impacts before acting. |
+
+The overnight run exercised verification only. The later recovery drill used real scans and an operator-approved PR update. The adapter is local to this project. No upstream GitHub code changed. Both the API version and media representation differed between captures.
+
+## Try it in five minutes
+
+From the repository root with Node.js 22.18+ and Git, run these commands without sponsor accounts. The log audit checks consistency of the published evidence. Repeating the overnight workload also requires the original frozen inputs.
+
+```sh
+npm ci
+node replay/change-impact.mjs
+node replay/run.mjs
+node overnight/audit.mjs
+npm test
+```
+
+### See a Git change reach two consumers
+
+Run `node replay/change-impact.mjs`. The demo creates an isolated two-commit sample under `.roll-it/` and prints the HTML report path. The provider removes `price` and adds `amount`. Replay confirms a missing read in `invoice.ts` while `title.jsx` still receives the expected name. No model or network access is needed. Run `node replay/reproduce-demo.mjs` to see a price change that preserves the field name.
+
+For your own Git revisions, [compare commits](#compare-commits-in-a-checkout). Supply trusted samples pinned to both revisions using `--replay` for JSON or `--report` for standalone HTML on stdout. Exit 2 means review is required. The fixture file and line identify the fetch call. Each graph edge also records the property read line. The analyser supports direct, optional and literal-key reads and simple named destructuring of top-level JSON fields. Dynamic reads and ambiguous fetch sites require review. Preserved means only the observed samples matched.
+
+The Git comparison never runs inspected code. Automatic repair is scoped to the supported checkout and GitHub workflows. Arbitrary consumers receive evidence for human review. The GitHub graph uses local wrapper locations, not upstream source locations.
+
+### Pull the plug
+
+Prepare [Omega 1.5.0](docs/integration.md) and the [isolated Linux runtime](#isolated-checkout-repair-pilot) first. In PowerShell, keep the same ID for all three commands. Use a fresh ID for a new rehearsal.
+
+```powershell
+$id = 'review-' + [guid]::NewGuid().ToString('N')
+node src/omega.mjs $id --interrupt-after source-1
+node src/omega.mjs $id
+node src/omega.mjs $id
+```
+
+1. The worker exits with code 73 after committing the first adapter. Invoice and notification have already finished.
+2. On restart, find `reused: true` for those jobs and for checkout's baseline and first source. The offline fixture fails rollback, so the verifier tries the second adapter.
+3. Replay reuses all three jobs and reports `created: false` for the simulated draft. Open `.roll-it/campaign-<id>/morning.html` to inspect the report.
+
+### From a failing gate to a morning decision
+
+- **Tirion** generated adapters, worker and verification code, recovery policy and polling logic. **Codex** coordinated development, reviewed changes and contributed implementation and tests. See [development notes](#limits).
+- **Future AGI Omega** runs workers with SQLite checkpoints. The verifier sends only source and inputs into Bubblewrap. Expected results stay outside.
+- **SonarQube** checks a candidate-only PR. Roll it verifies the revision, source digest and check identity. [Opt-in recovery](docs/recovery.md) sends scoped rule IDs and line numbers to Tirion for one additional attempt. A person reviews and updates the PR. The coordinator then verifies the replacement against a fresh scan.
+- **Morning report** keeps the original failure and replacement verdict separate. The [private PWA](#install-roll-it-and-pair-a-device) supports monitoring and operator controls. A square-screen layout shows the gate and checks at a glance. Use a viewer session on shared displays.
+
+No automatic merges or deployments. Live model calls may incur charges. Keep credentials, pairing links and raw session data out of Git. See [live GitHub setup](#live-github-repository-migration), [sponsor setup](docs/integration.md) and [remote controls](#private-campaign-controls).
+
+---
+
+## Operator reference
 
 New reports go under .roll-it/. Existing .nightwatch/ data stays in place.
 An existing Linux runtime there still works. The GitHub repository is

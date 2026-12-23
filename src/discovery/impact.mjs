@@ -15,7 +15,11 @@ export function impact(before,after){
     const removed=route.fields&&current?.fields?route.fields.filter(k=>!current.fields.includes(k)):null
     return {route,current,removed}
   })
+  const counts=new Map()
+  const key=c=>JSON.stringify([c.file,c.line])
+  for(const c of base.consumers)counts.set(key(c),(counts.get(key(c))??0)+1)
   const findings=base.consumers.map(consumer=>{
+    if(counts.get(key(consumer))>1)return {consumer,status:'review',reason:'multiple fetch calls share a fixture location'}
     const hits=changes.filter(x=>matches(x.route,consumer))
     if(hits.length!==1)return {consumer,status:'review',reason:'missing or ambiguous baseline route'}
     const {route,current,removed}=hits[0]

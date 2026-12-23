@@ -68,3 +68,9 @@ progress { accent-color: #247663; height: 10px; }
 :is(#device,#pair) button { margin: 12px 8px 4px 0; background: var(--teal); color: white; }
 #device button:last-of-type { background: #fae6df; color: #802905; }
 @media print { #device, #pair { display: none; } }
+
+@media screen and (min-aspect-ratio:9/10) and (max-aspect-ratio:10/9) {
+  .bar > div { flex-wrap: wrap; }
+  .bar { padding-top: env(safe-area-inset-top); }
+  #controls button, #refresh { min-height: 48px; }
+}

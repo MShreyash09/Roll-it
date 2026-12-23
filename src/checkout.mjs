@@ -58,6 +58,7 @@ function inspectScope(fixtures,candidate){
   const replay=reproduce(discovery,fixtures,base.sha,head.sha)
   report.fixtureDigest=replay.fixtureDigest
   report.observations=replay.results
+  report.impact=replay.impact
   const scope=repairScope(replay,candidate,adapter,consumer)
   report.scope=scope
   if(scope.status!=='in scope')return block(scope.reason)

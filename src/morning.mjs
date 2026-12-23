@@ -100,6 +100,14 @@ function appendCheckout(lines, checkout, checkoutJob, quality, mode, label) {
   }
 }
 
+function appendImpact(lines, report) {
+  if (report.impact?.length) {
+    lines.push('## Change impact', '')
+    for (const edge of report.impact) lines.push('- ' + [edge.endpoint, edge.field, edge.file + ':' + edge.line, edge.status, edge.reason].map(code).join(' → '))
+    lines.push('')
+  }
+}
+
 export function morningMarkdown(report) {
   const { status, mode, checkout, migration, jobs = [] } = report
   const quality = checkout?.quality
@@ -111,7 +119,13 @@ export function morningMarkdown(report) {
     `Git SHA: ${code(report.revision)} · Omega version: ${code(report.version)} · Publication disabled (\`publish: false\`)`,
     '', '## Consumers', '',
   ]
+  if (mode === 'impact') {
+    const summary = ['# API impact analysis', '', 'Head ' + code(report.revision), '', text(report.reason), '']
+    appendImpact(summary, report)
+    return summary.join('\n')
+  }
   lines.push(...consumers(jobs, label))
+  appendImpact(lines, report)
   if (migration) {
     lines.push('', '## GitHub branch migration', '')
     for (const [name, value] of migrationFields(migration)) lines.push(`- ${name}: ${code(value)}`)

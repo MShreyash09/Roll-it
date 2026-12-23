@@ -54,6 +54,7 @@ const migration = inputs?.migration
 if(github) files.push('src/github-inputs.mjs','src/branch-cases.mjs','src/branch-repair.mjs',
   'replay/github-branch.mjs','src/reproduce.mjs','src/discovery/impact.mjs',
   'src/discovery/discover.mjs','src/discovery/routeExtractor.mjs')
+if(candidate||github)files.push('src/discovery/read-sites.mjs','src/discovery/graph.mjs')
 const pin=digest([id,revision,version,process.version,runtimeDigest(),files.map(f=>readFileSync(f,'utf8')),
   ...(github?[migration.sha256]:[]),...(live?[mode,...liveOverrides.map(key=>process.env[key])]:[])])
 // Omega filters child environments separately. Pass only profile selectors

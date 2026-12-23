@@ -13,7 +13,10 @@ export async function githubInputs(dir) {
   if (legacy.results[0]?.status !== 'difference reproduced')
     throw Error('Missing evidence of the original branch regression')
   if (!saved) writeFileSync(path, JSON.stringify(pair), {flag:'wx',mode:0o600})
-  return {rows, migration:{
+  const migrated=replayBranch(pair,'default_branch')
+  if(migrated.needsReview)throw Error('Replacement field could not be verified')
+  const impact=[...legacy.impact,...migrated.impact]
+  return {rows, migration:{impact,
     repo:pair.before.repo, endpoint:pair.endpoint, beforeVersion:pair.before.version,
     afterVersion:pair.after.version, branch:pair.before.body.master_branch,
     sha256:digest(pair), realChecks:3, guardChecks:rows.length-3

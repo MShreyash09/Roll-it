@@ -46,8 +46,8 @@ function failures(values) {
 }
 
 function badge(status) {
-  const kind = ['verified', 'passed'].includes(status) ? 'good' : ''
-  const alert = ['failed', 'blocked', 'error', 'rejected', 'quarantined'].includes(status) ? 'warn' : ''
+  const kind = ['verified', 'passed', 'preserved'].includes(status) ? 'good' : ''
+  const alert = ['failed', 'blocked', 'error', 'rejected', 'quarantined', 'confirmed break'].includes(status) ? 'warn' : ''
   return `<span class="badge ${kind || alert}">${text(status)}</span>`
 }
 
@@ -138,6 +138,7 @@ const controlGuidance = new Map([
 ])
 
 function briefing(report) {
+  if (report.mode === 'impact') return report.reason
   if (controlGuidance.has(report.status)) return controlGuidance.get(report.status)
   if(report.recovery)return recoveryAction(report.recovery.status)
   const { status, mode, checkout, reason } = report
@@ -158,11 +159,68 @@ function modeLabel(mode) {
   return capitalize(mode)
 }
 
+function glance(report) {
+  const {checkout, recovery, jobs = [], migration} = report
+  const passed = recovery?.status === 'verified' && recovery.after === 'OK'
+  const gate = recovery ? recovery.after ?? recovery.before : checkout?.quality?.status
+  const checks = recovery?.checks ?? checkout?.checks
+  const original = recovery ? 'Original ' + String(report.status).toLowerCase() : modeLabel(report.mode)
+  const gateLabel = recovery?.before && recovery.after ? recovery.before + ' → ' + recovery.after : gate
+  const subtitle = migration ? 'GitHub API' : 'Omega campaign'
+  return `<section class="glance" aria-label="Campaign overview">
+    <div class="glance-scene">
+      <div aria-hidden="true">${landscape.replaceAll('id="', 'id="glance-').replaceAll('url(#', 'url(#glance-')}</div>
+      <div class="glance-copy">
+        <small>${subtitle} · ${text(original)}</small>
+        <strong>${text(passed ? 'Repair verified' : capitalize(recovery?.status ?? report.status))}</strong>
+        <span>${text(passed ? 'Ready for human review' : 'Publication disabled')}</span>
+      </div>
+    </div>
+    <div class="glance-metric"><small>${icon('shield')} SonarQube</small><strong>${text(gateLabel ?? 'Pending')}</strong></div>
+    <div class="glance-metric"><small>${icon('box')} ${checks == null ? 'Jobs' : 'Checks'}</small><strong>${text(checks ?? jobs.length)}</strong></div>
+  </section>`
+}
+
+function impactRead(edge) {
+  return `<li><div><strong>${text(edge.field ?? 'Unresolved read')}</strong>
+    <span>${text(edge.file)}:${text(edge.line)} · fetch L${text(edge.fetchLine)}</span>
+    <small>${text(edge.reason)}</small></div>${badge(edge.status)}</li>`
+}
+
+function dependency([endpoint, reads]) {
+  const {provider,providerLine} = reads[0]
+  const route = provider ? `<small>Route · ${text(provider)}:${text(providerLine)}</small>` : ''
+  return `<div class="dependency"><h3>${text(endpoint)}</h3>${route}
+    <ul>${reads.map(impactRead).join('')}</ul></div>`
+}
+
+function impactPanel(report) {
+  const edges = report.impact ?? report.migration?.impact ?? report.checkout?.impact
+  if (!edges?.length) return ''
+  const groups = Map.groupBy(edges, edge => edge.endpoint)
+  const label = report.migration ? 'Local legacy and replacement reads against GitHub projections.' :
+    'Baseline reads against the changed provider. Results cover recorded samples only.'
+  return `<section class="panel impact" aria-labelledby="impact-heading">
+    <h2 id="impact-heading">${icon('activity')}Change impact <small>${edges.length} reads</small></h2>
+    <p>${label}</p>
+    ${Array.from(groups, dependency).join('')}
+  </section>`
+}
+
+function recoveryPanel(report) {
+  return report.recovery ? `<section class="panel recovery" aria-labelledby="recovery-heading">
+      <h2 id="recovery-heading">${icon('shield')}Recovery ${badge(report.recovery.status)}</h2>
+      <dl>${recoveryFields(report.recovery).map(([name, value]) => field(name, value)).join('')}</dl>
+    </section>` : ''
+}
+
 export function renderReport(report, timeline = '') {
   const { id, mode, version, revision, status, reason, started, ended, publish, jobs, checkout, migration } = report ?? {}
   const target = migration ? 'github-branch' : 'checkout'
   const checkoutJob = jobs?.find(job => job?.consumer === target)
-  const title = timeline ? 'Campaign monitor' : 'Morning report'
+  const standalone = mode === 'impact'
+  const heading = timeline ? 'Campaign monitor' : 'Morning report'
+  const title = standalone ? 'API impact analysis' : heading
 
 
   return `<header class="brand">
@@ -170,17 +228,19 @@ export function renderReport(report, timeline = '') {
     <div>${icon('clock')}<small>${ended ? time(ended) : 'Started ' + time(started)}</small></div>
   </header>
   <main>
+    ${standalone ? '' : glance(report)}
     <section class="hero" aria-labelledby="report-heading">
       <div aria-hidden="true">${landscape}</div>
       <div class="hero-copy">
-        <small class="eyebrow">Omega &nbsp; / &nbsp; ${text(modeLabel(mode))}</small>
+        <small class="eyebrow">${standalone ? 'Git comparison' : 'Omega'} &nbsp; / &nbsp; ${text(modeLabel(mode))}</small>
         <h1 id="report-heading">${migration ? 'GitHub branch migration' : title}</h1>
         <div class="status"><span class="dot" aria-hidden="true"></span>${text(timeline && status === 'running' ? 'Last recorded · Running' : capitalize(status))}</div>
         <p>${text(briefing(report))}</p>
       </div>
     </section>
     ${timeline}
-    <div class="grid">
+    ${impactPanel(report)}
+    <div class="grid" ${standalone ? 'hidden' : ''}>
       <section class="panel" aria-labelledby="consumers-heading">
         ${migration ? `<h2>${icon('box')}GitHub API</h2>
           <dl>${migrationFields(migration).map(([name, value]) => field(name, value)).join('')}</dl>` : ''}
@@ -189,10 +249,7 @@ export function renderReport(report, timeline = '') {
       </section>
       ${checkoutPanel(checkout, checkoutJob, migration ? 'GitHub branch' : 'Checkout')}
     </div>
-    ${report.recovery ? `<section class="panel recovery" aria-labelledby="recovery-heading">
-      <h2 id="recovery-heading">${icon('shield')}Recovery ${badge(report.recovery.status)}</h2>
-      <dl>${recoveryFields(report.recovery).map(([name, value]) => field(name, value)).join('')}</dl>
-    </section>` : ''}
+    ${recoveryPanel(report)}
     <details class="run" data-key="run">
       <summary>${icon('activity')}Run details${icon('chevron')}</summary>
       <dl>

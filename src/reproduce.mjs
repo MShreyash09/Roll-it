@@ -1,3 +1,4 @@
+import {graph} from './discovery/graph.mjs'
 import {isDeepStrictEqual as equal} from 'node:util'
 import {createHash} from 'node:crypto'
 
@@ -60,6 +61,6 @@ export function reproduce(report, fixtures, base, head) {
   }
   const complete=results.length>0 && !unused.size && !report.unknown.length &&
     results.every(r=>r.status==='observed reads preserved')
-  return {base,head,fixtureDigest:digest(fixtures),scope:'recorded top-level reads only',
+  return {base,head,impact:graph(report,results),fixtureDigest:digest(fixtures),scope:'recorded top-level reads only',
     results,unknown:report.unknown,unusedSamples:unused.size,needsReview:!complete,publish:false}
 }
