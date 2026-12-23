@@ -1,5 +1,12 @@
-# Roll it : **Find the consumers an API change puts at risk, reproduce the difference and verify a repair.**
-<img width="1820" height="1008" alt="image" src="https://github.com/user-attachments/assets/092aab29-126c-4033-ba3d-d4c2ce107a70" />
+<h1 align="center">Roll it</h1>
+
+<p align="center"><strong>Verify API migrations from upgrade to rollback.</strong></p>
+
+<p align="center"><a href="https://youtu.be/eKcayksAm4o"><strong>Watch the 2:52 demo on YouTube</strong></a></p>
+
+<p align="center">
+  <img src="docs/assets/roll-it.png" width="100%" alt="Pip, the Roll it mascot. Trace the break. Verify the repair. Built with Tirion, Omega and SonarQube." />
+</p>
 
 | Module | Question | Evidence |
 | --- | --- | --- |
