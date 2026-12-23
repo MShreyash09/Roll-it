@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { migrationFields, nextAction } from './morning.mjs'
+import { migrationFields, nextAction, recoveryAction, recoveryFields } from './morning.mjs'
 import { landscape, icon } from './morning-art.mjs'
 
 const missing = 'Not recorded'
@@ -47,7 +47,7 @@ function failures(values) {
 
 function badge(status) {
   const kind = ['verified', 'passed'].includes(status) ? 'good' : ''
-  const alert = ['failed', 'blocked', 'error', 'rejected'].includes(status) ? 'warn' : ''
+  const alert = ['failed', 'blocked', 'error', 'rejected', 'quarantined'].includes(status) ? 'warn' : ''
   return `<span class="badge ${kind || alert}">${text(status)}</span>`
 }
 
@@ -139,6 +139,7 @@ const controlGuidance = new Map([
 
 function briefing(report) {
   if (controlGuidance.has(report.status)) return controlGuidance.get(report.status)
+  if(report.recovery)return recoveryAction(report.recovery.status)
   const { status, mode, checkout, reason } = report
   const quality = checkout?.quality
   if (status === 'ready for human review' && checkout?.behaviour === 'passed' &&
@@ -188,6 +189,10 @@ export function renderReport(report, timeline = '') {
       </section>
       ${checkoutPanel(checkout, checkoutJob, migration ? 'GitHub branch' : 'Checkout')}
     </div>
+    ${report.recovery ? `<section class="panel recovery" aria-labelledby="recovery-heading">
+      <h2 id="recovery-heading">${icon('shield')}Recovery ${badge(report.recovery.status)}</h2>
+      <dl>${recoveryFields(report.recovery).map(([name, value]) => field(name, value)).join('')}</dl>
+    </section>` : ''}
     <details class="run" data-key="run">
       <summary>${icon('activity')}Run details${icon('chevron')}</summary>
       <dl>

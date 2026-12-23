@@ -39,6 +39,17 @@ export function replace(dir, name, text) {
   }
 }
 
+function projectRecovery(morning,report){
+  const recovery=report?.recovery
+  if(!['awaiting approval','awaiting scan','verified','quarantined'].includes(recovery?.status))return
+  const card=morning.recovery={status:recovery.status}
+  if(recovery.before==='ERROR')card.before='ERROR'
+  if(['OK','ERROR'].includes(recovery.after))card.after=recovery.after
+  if(typeof recovery.rule==='string'&&/^javascript:S\d{1,8}$/.test(recovery.rule))card.rule=recovery.rule
+  if(typeof recovery.sha256==='string'&&/^[a-f0-9]{64}$/.test(recovery.sha256))card.sha256=recovery.sha256
+  for(const key of ['line','checks'])if(Number.isSafeInteger(recovery[key])&&recovery[key]>0)card[key]=recovery[key]
+}
+
 export function projectMorning(report) {
   const morning = utc(pick(report, 'id mode version revision status started ended reason'), report, 'started', 'ended')
   if (report?.status === 'running' && typeof report.runnerId === 'string') morning.runnerId = report.runnerId
@@ -48,6 +59,7 @@ export function projectMorning(report) {
   }
   if (report?.migration) morning.migration = pick(report.migration,
     'repo beforeVersion afterVersion branch endpoint sha256 realChecks guardChecks')
+  projectRecovery(morning,report)
   morning.publish = false
   morning.jobs = rows(report?.jobs, job => ({
     ...utc(pick(job, 'consumer input hash completed session reused status'), job, 'completed'),

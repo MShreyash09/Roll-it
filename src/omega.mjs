@@ -17,7 +17,12 @@ import {liveCampaign} from './generated-quality.mjs'
 import {branchEvidence} from './sonar.mjs'
 import {pullRequestEvidence} from './sonar-pr.mjs'
 
-const {id,github,controlled,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(process.argv.slice(2))
+import {coordinate} from './recovery-coordinator.mjs'
+const argv=process.argv.slice(2)
+const recoverPR=argv.at(-1)==='--recover'
+if(recoverPR)argv.pop()
+const {id,github,controlled,interrupt,interruptAfter,candidate,sonar,live,quality}=omegaOptions(argv)
+if(recoverPR&&(!quality?.pullRequest||controlled))throw Error('Recovery requires an uncontrolled live PR campaign')
 const mode=live?'live':'offline'
 const token=process.env.SONAR_TOKEN
 delete process.env.SONAR_TOKEN
@@ -143,6 +148,9 @@ async function finish(){
   }
   const result={migration,id,revision,version,...report,ended:new Date().toISOString()}
   writeMorning(dir,{migration,resumes,...result,checkout:report.checkout??progress.checkout})
+  if(recoverPR&&report.checkout?.candidate&&report.status==='blocked'){
+    result.recoveryStatus=await coordinate({dir,report:{...result,resumes},quality,token})
+  }
   console.log(JSON.stringify(result,null,2))
   if(report.status==='blocked')process.exitCode=2
 }

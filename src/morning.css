@@ -293,6 +293,18 @@ footer { padding-block: 18px 28px; color: var(--muted); }
 }
 
 
+.recovery { margin-bottom: 20px; }
+.recovery h2 { flex-wrap: wrap; }
+.recovery > dl dd { overflow-wrap: anywhere; }
+@media (min-width: 800px) {
+  .recovery > dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+  .recovery > dl > .row:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 400px) {
+  .recovery > dl > .row { grid-template-columns: minmax(0, 1fr); }
+  .recovery > dl dd { text-align: left; }
+}
+
 @media print {
   :root { background: #fff; color: #000; }
   header.brand, main, footer { width: 100%; max-width: none; }

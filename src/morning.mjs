@@ -39,6 +39,24 @@ export function migrationFields(migration) {
   ]
 }
 
+export function recoveryAction(status){
+  if(status==='verified')return 'The original candidate stays blocked. The replacement passed verification and SonarQube. Review it before merging.'
+  if(status==='awaiting approval')return 'Review the saved replacement and its SHA-256 before updating the same PR.'
+  if(status==='awaiting scan')return 'Wait for SonarQube to check the updated PR.'
+  return 'Keep the repair quarantined and inspect the recovery evidence.'
+}
+
+export function recoveryFields(recovery) {
+  return [
+    ['Original gate', recovery.before],
+    ['Recovery gate', recovery.after],
+    ['Rule', recovery.rule],
+    ['Line', recovery.line],
+    ['Checks', recovery.checks],
+    ['SHA-256', recovery.sha256],
+  ]
+}
+
 function consumers(jobs, label) {
   if (!jobs.length) return ['No consumer outcomes recorded.']
   const lines = ['| Consumer | Outcome | This run | Original completion | Evidence |',
@@ -88,7 +106,7 @@ export function morningMarkdown(report) {
   const label = migration ? 'GitHub branch' : 'checkout'
   const checkoutJob = jobs.find(job => job.consumer === (migration ? 'github-branch' : 'checkout'))
   const lines = [migration ? '# Omega morning report · GitHub branch migration' : '# Omega morning report', '',
-    `**Status:** ${code(status)} · **Next:** ${nextAction(status, mode, quality?.reason)}`, '',
+    `**Status:** ${code(status)} · **Next:** ${report.recovery ? recoveryAction(report.recovery.status) : nextAction(status, mode, quality?.reason)}`, '',
     `Campaign ${code(report.id)} · Mode ${code(mode)} · Start: ${time(report.started)} · End: ${time(report.ended)}`,
     `Git SHA: ${code(report.revision)} · Omega version: ${code(report.version)} · Publication disabled (\`publish: false\`)`,
     '', '## Consumers', '',
@@ -100,6 +118,10 @@ export function morningMarkdown(report) {
   }
   lines.push('', migration ? '## GitHub branch verification' : '## Checkout', '')
   appendCheckout(lines, checkout, checkoutJob, quality, mode, label)
+  if (report.recovery) {
+    lines.push('', '## Recovery', '', `- Status: ${code(report.recovery.status)}`)
+    for (const [name, value] of recoveryFields(report.recovery)) lines.push(`- ${name}: ${code(value)}`)
+  }
   if (jobs.length) {
     lines.push('', '## Omega sessions', '')
     for (const job of jobs) lines.push(`- ${text(job.consumer)} · ${code(job.session)}`)

@@ -42,7 +42,7 @@ function verifyFile(get,pull,adapter,sha256){
     throw Error('Adapter blob does not match the candidate')
 }
 
-export function githubHead(pullRequest,candidate,api=readGitHub){
+export function githubHead(pullRequest,candidate,api=readGitHub,feedback=false){
   if(!text(pullRequest) || !/^[1-9]\d*$/.test(pullRequest))
     throw Error('Invalid pull request number')
   const {revision,adapter,sha256,project}=candidate??{}
@@ -75,8 +75,8 @@ export function githubHead(pullRequest,candidate,api=readGitHub){
     if(!Number.isSafeInteger(run.id) || run.id<=0)throw Error('Invalid SonarCloud check ID')
     if(!check || run.id>check.id)check=run
   }
-  if(check?.status!=='completed' || check.conclusion!=='success' || !text(check.completed_at)
+  if(check?.status!=='completed' || (check.conclusion!=='success' && !(feedback===true && check.conclusion==='failure')) || !text(check.completed_at)
     || !sonarDetails(check.details_url,project,pullRequest))
     throw Error('Latest SonarCloud check did not verify the candidate')
-  return {branch:pr.head.ref,checkId:check.id,completedAt:check.completed_at}
+  return {...(check.conclusion==="failure"?{conclusion:"failure"}:{}),branch:pr.head.ref,checkId:check.id,completedAt:check.completed_at}
 }
